@@ -1,0 +1,13 @@
+[
+  {
+    "listing": "/index.html",
+    "items": [
+      "/lectures/01-the-bayesian-setup.html",
+      "/lectures/02-conjugacy.html",
+      "/lectures/03-mcmc.html",
+      "/lectures/04-hierarchical.html",
+      "/lectures/05-diagnostics.html",
+      "/labs/01-bayesian-linear-regression.html"
+    ]
+  }
+]
