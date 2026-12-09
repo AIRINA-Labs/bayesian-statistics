@@ -1,0 +1,77 @@
+---
+title: "3 · MCMC — sampling the posterior when there's no closed form"
+subtitle: "Metropolis-Hastings, Gibbs, Hamiltonian Monte Carlo, NUTS"
+---
+
+## The problem
+
+For most interesting models, the posterior $p(\theta \mid y)$ has no closed form. We can compute the unnormalised posterior $p(y \mid \theta) p(\theta)$ at any $\theta$, but we can't integrate it and we can't sample from it directly.
+
+The workaround: **Markov Chain Monte Carlo**. Build a Markov chain whose stationary distribution is the posterior. Run it long enough; the samples are approximately from $p(\theta \mid y)$.
+
+## Metropolis-Hastings (the oldest workhorse)
+
+Start at any $\theta_0$. At each step:
+
+1. Propose $\theta^* \sim q(\cdot \mid \theta_{t-1})$ from some proposal distribution.
+2. Compute $\alpha = \min\!\left(1, \frac{p(y \mid \theta^*) p(\theta^*)}{p(y \mid \theta_{t-1}) p(\theta_{t-1})} \cdot \frac{q(\theta_{t-1} \mid \theta^*)}{q(\theta^* \mid \theta_{t-1})}\right)$.
+3. With probability $\alpha$, accept: $\theta_t = \theta^*$. Else reject: $\theta_t = \theta_{t-1}$.
+
+Theory: the chain converges to the posterior as long as the proposal $q$ is reasonable. Practice: **tuning is painful**. The proposal step size that gives acceptance rates ~25% in low dimensions becomes catastrophically inefficient in high dimensions.
+
+## Gibbs sampling
+
+If you can sample from the full conditionals $p(\theta_i \mid \theta_{-i}, y)$ for each coordinate $i$, Gibbs sampling updates one coordinate at a time:
+$$
+\theta_i^{(t)} \sim p(\theta_i \mid \theta_{-i}^{(t-1)}, y).
+$$
+
+Works beautifully when the full conditionals are standard distributions (conjugate within the model). Fails when they aren't — you end up inside a Metropolis step for each coordinate anyway.
+
+## Hamiltonian Monte Carlo (HMC)
+
+The modern workhorse. Introduces a fictitious **momentum** variable $p$ with $p \sim \mathcal{N}(0, M)$. Treats $(\theta, p)$ as position and momentum of a particle moving in a potential $U(\theta) = -\log p(\theta \mid y)$. Simulates the Hamiltonian dynamics for a short time, uses the final state as the proposal, accepts/rejects via Metropolis.
+
+Why HMC works: the proposal is informed by the gradient $\nabla_\theta \log p(\theta \mid y)$, so it moves efficiently in high dimensions (where random-walk Metropolis dies).
+
+Caveats: need the gradient (automatic differentiation makes this painless), and need to tune the step size and trajectory length — which brings us to…
+
+## NUTS (No-U-Turn Sampler)
+
+Automatically tunes HMC's trajectory length. Runs the simulation until the trajectory starts to turn back on itself, then stops. The modern default in Stan, PyMC, NumPyro.
+
+```python
+import pymc as pm
+
+with pm.Model() as model:
+    mu = pm.Normal("mu", mu=0, sigma=10)
+    sigma = pm.HalfNormal("sigma", sigma=5)
+    y = pm.Normal("y", mu=mu, sigma=sigma, observed=observations)
+    trace = pm.sample(2000, tune=1000, chains=4, target_accept=0.95)
+```
+
+`pm.sample` uses NUTS by default. The call runs 4 chains in parallel for 2000 post-warmup samples each.
+
+## Variational inference (the alternative)
+
+Instead of sampling, approximate the posterior with a tractable family (e.g., a product of normals) and minimise KL divergence. Converges much faster than MCMC but gives a **biased** approximation — the variational posterior is typically narrower than the true posterior.
+
+Use VI when:
+
+- You need speed over accuracy.
+- The posterior has many local modes (VI sticks near one; MCMC can hop).
+- You're doing Bayesian deep learning (VI scales to millions of parameters; MCMC doesn't).
+
+```python
+with model:
+    approx = pm.fit(n=20_000, method="advi")
+    trace_vi = approx.sample(2000)
+```
+
+## Three red flags when running MCMC
+
+See Lecture 5 for diagnostics, but briefly: slow mixing, high autocorrelation, or `R-hat` > 1.01 means something is wrong — reparametrise, tighten priors, or reconsider the model.
+
+## Next
+
+→ [Lecture 4 · Hierarchical models](04-hierarchical.qmd)

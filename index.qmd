@@ -1,0 +1,69 @@
+---
+title: "Bayesian Statistics"
+subtitle: "A course by AIRINA Labs — priors, posteriors, MCMC, hierarchical models, with PyMC"
+author: "AIRINA Labs"
+date: last-modified
+listing:
+  - id: lectures-list
+    contents:
+      - lectures/*.qmd
+    type: table
+    fields: [title, subtitle]
+    sort: "filename"
+    sort-ui: false
+    filter-ui: false
+  - id: labs-list
+    contents:
+      - labs/*.qmd
+    type: table
+    fields: [title, subtitle]
+    sort: "filename"
+    sort-ui: false
+    filter-ui: false
+format:
+  html:
+    toc: false
+    page-layout: full
+---
+
+## What this course is
+
+Bayesian statistics is **inference with calibrated uncertainty**. Where frequentist methods produce point estimates and $p$-values, Bayesian methods produce distributions — over parameters, over predictions, over everything downstream. The pattern is uniform: specify a **prior**, compute a **likelihood**, combine via Bayes' rule, extract a **posterior**, and let every downstream decision operate on the posterior rather than a single number.
+
+Three reasons practitioners reach for Bayesian methods in 2026:
+
+- **Small data**. Priors regularise where frequentist methods overfit.
+- **Hierarchical structure**. Patients within hospitals, students within schools, sensors within sites — Bayesian multilevel models handle this natively, where frequentist methods need workarounds.
+- **Honest uncertainty**. Decisions downstream (do we approve this loan? prescribe this drug?) need distributions over outcomes, not point estimates with confidence intervals of unclear interpretation.
+
+Modern computation (NUTS, Hamiltonian Monte Carlo, variational inference) made Bayesian analysis practical at scale. This course covers the math and the implementation (PyMC), honestly, including the parts where Bayesian inference is hard.
+
+## How to use this site
+
+- **Lectures** cover the math: definitions, derivations, diagnostics.
+- **Labs** use PyMC to fit models end-to-end — priors through posterior-predictive checks.
+- **Resources** collects canonical references and the modern PPL ecosystem.
+
+## Lectures
+
+::: {#lectures-list}
+:::
+
+## Labs
+
+::: {#labs-list}
+:::
+
+## Where this fits
+
+One course from the [AIRINA Labs catalogue](https://airina-labs.github.io/courses/). Prerequisites:
+
+- [**Machine Learning**](https://airina-labs.github.io/machine-learning/) — supervised-learning baselines
+- [**Numerical Analysis with Python**](https://airina-labs.github.io/numerical-analysis-python/) — numerical integration intuition
+- [**Linear Algebra with Julia**](https://airina-labs.github.io/linear-algebra-julia/) — matrix algebra for multivariate models
+
+Natural follow-ups:
+
+- [**Deep Learning**](https://airina-labs.github.io/deep-learning/) — variational inference is Bayesian deep learning
+- [**TDA**](https://airina-labs.github.io/tda/) — persistent-homology confidence bands are usually Bayesian bootstraps
+- [**MLOps**](https://airina-labs.github.io/mlops/) — serving probabilistic models adds specific infra challenges

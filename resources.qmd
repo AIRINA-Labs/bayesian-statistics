@@ -1,0 +1,49 @@
+---
+title: "Resources"
+---
+
+## Canonical textbooks
+
+- **Gelman, Carlin, Stern, Dunson, Vehtari, Rubin, *Bayesian Data Analysis* (3rd ed., 2013).** The reference. Free PDF: <http://www.stat.columbia.edu/~gelman/book/>.
+- **McElreath, *Statistical Rethinking* (2nd ed., 2020).** The most accessible modern text. Companion lectures: <https://www.youtube.com/@rmcelreath>.
+- **Kruschke, *Doing Bayesian Data Analysis* (2nd ed., 2014).** Puppy-forward, friendly, thorough.
+- **Lambert, *A Student's Guide to Bayesian Statistics* (2018).** Shorter and more approachable.
+
+## Modern references
+
+- Betancourt (2017), *A Conceptual Introduction to Hamiltonian Monte Carlo*. <https://arxiv.org/abs/1701.02434> — the clearest explanation of why HMC works.
+- Vehtari et al. (2017), *Practical Bayesian model evaluation using leave-one-out cross-validation and WAIC*. LOO-CV paper.
+- Bayesian Workflow (Gelman, Vehtari, Simpson, et al. 2020). <https://arxiv.org/abs/2011.01808> — the honest playbook.
+
+## PPL ecosystem
+
+| Package | Backend | Best for |
+|---|---|---|
+| **PyMC** | PyTensor / JAX | Pythonic model definition, batteries included |
+| **Stan** (rstan, pystan, cmdstan) | C++ compiler | Research, maximum sampling efficiency |
+| **NumPyro** | JAX | JAX-native pipelines, fast NUTS on GPU |
+| **Pyro** | PyTorch | Deep probabilistic programming, variational inference |
+| **Edward2** (TFP) | TensorFlow | Google ecosystem |
+| **Turing.jl** | Julia | Julia ecosystem, flexible modelling |
+
+The modern starter stack: **PyMC + ArviZ** for everything until you hit a limit.
+
+## Diagnostics / visualisation
+
+- **ArviZ**: <https://python.arviz.org/> — diagnostics, plots, LOO-CV. The companion to any PPL.
+- **Trace, rank, pair, forest plots** — standard idioms. See ArviZ gallery.
+
+## Related AIRINA courses
+
+- [Machine Learning](https://airina-labs.github.io/machine-learning/) — frequentist baselines
+- [Deep Learning](https://airina-labs.github.io/deep-learning/) — variational inference is Bayesian deep learning
+- [Numerical Analysis with Python](https://airina-labs.github.io/numerical-analysis-python/) — Monte Carlo integration
+- [TDA](https://airina-labs.github.io/tda/) — persistent-homology confidence bands are usually Bayesian bootstraps
+
+## Suggested exercise sequence
+
+1. Reproduce Lab 1 on a real dataset (Boston housing or your own). Add posterior-predictive checks and interpret.
+2. Implement Lecture 2's Beta-Binomial update by hand on A/B test data. Compare to a frequentist two-sample test.
+3. Build an 8-schools-style hierarchical model on a real dataset you have — any grouped data works. Compare pooled vs separate vs hierarchical fits.
+4. Replace the Normal likelihood in Lab 1 with Student-t. Add outliers. Compare robustness.
+5. Try the same model in NumPyro — same math, different code, 10× faster on GPU.

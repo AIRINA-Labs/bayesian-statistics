@@ -1,0 +1,71 @@
+---
+title: "1 · The Bayesian setup"
+subtitle: "Prior, likelihood, posterior, and why the picture is always the same"
+---
+
+## Bayes' rule in one line
+
+Given data $y$ and parameters $\theta$:
+$$
+\underbrace{p(\theta \mid y)}_{\text{posterior}} = \frac{\overbrace{p(y \mid \theta)}^{\text{likelihood}} \; \overbrace{p(\theta)}^{\text{prior}}}{\underbrace{p(y)}_{\text{evidence}}}.
+$$
+
+The posterior is proportional to likelihood × prior. The denominator — the **evidence** — is a normalising constant that integrates to 1 over $\theta$. For most of what we do, we work with the unnormalised posterior and let the sampler / integrator handle the constant.
+
+## The three ingredients
+
+### Prior $p(\theta)$
+
+Your beliefs about $\theta$ *before* seeing the data. Three flavours, in order of increasing commitment:
+
+- **Uninformative** (flat, Jeffreys): "I have no idea, let the data speak". Easy to misuse — a flat prior on a transformed parameter is not flat on the original.
+- **Weakly informative**: "The parameter is on this scale, unlikely to be absurdly large". The modern default.
+- **Strongly informative**: "I have evidence from prior studies / domain knowledge". Elicit from experts or previous analyses.
+
+### Likelihood $p(y \mid \theta)$
+
+How probable is the data, given the parameters? This is the same object classical statistics uses for maximum-likelihood estimation. The Bayesian analysis adds the prior; the likelihood is identical.
+
+### Posterior $p(\theta \mid y)$
+
+Everything downstream reads this. Point estimates (posterior mean, median, MAP), uncertainty (95% credible interval), predictions (posterior predictive), decisions (minimise posterior expected loss) — all extracted from the posterior.
+
+## A worked coin flip
+
+Observe $k$ heads in $n$ tosses of a possibly-biased coin. Parameter: $\theta \in [0, 1]$, the probability of heads.
+
+- **Likelihood**: $p(k \mid n, \theta) = \binom{n}{k} \theta^k (1-\theta)^{n-k}$ (Binomial).
+- **Prior**: $\theta \sim \text{Beta}(\alpha, \beta)$. Flat prior is $\text{Beta}(1, 1)$; weakly informative "coins are usually close to fair" is $\text{Beta}(2, 2)$.
+- **Posterior**: $\theta \mid k, n \sim \text{Beta}(\alpha + k, \beta + n - k)$.
+
+That the posterior stays in the same family as the prior is **conjugacy**, covered next lecture. Convenient but not general — most models aren't conjugate, and we use MCMC (Lecture 3) instead.
+
+```python
+import numpy as np
+from scipy import stats
+import matplotlib.pyplot as plt
+
+alpha0, beta0 = 2, 2            # weakly informative prior
+k, n = 7, 10                    # 7 heads out of 10
+alpha_post = alpha0 + k
+beta_post = beta0 + n - k
+
+theta = np.linspace(0, 1, 500)
+plt.plot(theta, stats.beta.pdf(theta, alpha0,     beta0),     label="prior Beta(2,2)")
+plt.plot(theta, stats.beta.pdf(theta, alpha_post, beta_post), label=f"posterior Beta({alpha_post},{beta_post})")
+plt.axvline(k / n, linestyle="--", color="gray", label=f"MLE = {k/n:.2f}")
+plt.xlabel(r"$\theta$"); plt.legend()
+```
+
+What the posterior shows: the data pulls the estimate toward 0.7 (the MLE), but the prior pulls it back toward 0.5. The 95% credible interval ends up narrower than a 95% frequentist CI based on the MLE alone — the prior contributes information.
+
+## Four things to extract from any posterior
+
+1. **Point estimate**: posterior mean $\mathbb{E}[\theta \mid y]$, median, or MAP ($\arg\max p(\theta \mid y)$). Mean is most common.
+2. **Uncertainty**: a **credible interval** — e.g., the 95% interval is $[q_{0.025}, q_{0.975}]$ of the posterior. *Not* a confidence interval; interpretation is simpler ("95% posterior probability that $\theta$ lies in this interval").
+3. **Prediction**: the **posterior predictive** $p(\tilde{y} \mid y) = \int p(\tilde{y} \mid \theta) p(\theta \mid y) \, d\theta$. The distribution over *new* observations. Essential for forecasting.
+4. **Decision**: minimise posterior expected loss. If the loss is squared error, use the posterior mean; if it's absolute error, the posterior median; if it's 0/1, the MAP.
+
+## Next
+
+→ [Lecture 2 · Conjugate priors](02-conjugacy.qmd)

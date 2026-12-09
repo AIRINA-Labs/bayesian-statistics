@@ -1,0 +1,176 @@
+---
+title: "Lab 1 · Bayesian linear regression"
+subtitle: "From prior predictive to posterior predictive in 100 lines of PyMC"
+---
+
+## Goal
+
+Fit a **Bayesian linear regression** end to end:
+
+1. Generate synthetic data from a known model.
+2. **Prior predictive check**: are the priors reasonable?
+3. Sample the posterior with NUTS.
+4. **MCMC diagnostics**: R-hat, ESS, divergences.
+5. **Posterior predictive check**: does the model regenerate plausible data?
+6. Compare to OLS to see what Bayesian uncertainty adds.
+
+Runs in ~20 seconds on CPU.
+
+## 1. Setup
+
+```python
+import numpy as np
+import matplotlib.pyplot as plt
+import pymc as pm
+import arviz as az
+
+rng = np.random.default_rng(42)
+```
+
+## 2. Synthetic data
+
+Generate 50 observations from $y = \alpha + \beta x + \varepsilon$ with $\alpha = 1$, $\beta = 2.5$, $\sigma = 0.6$:
+
+```python
+n = 50
+alpha_true, beta_true, sigma_true = 1.0, 2.5, 0.6
+x = rng.uniform(0, 5, size=n)
+y = alpha_true + beta_true * x + sigma_true * rng.standard_normal(n)
+
+plt.scatter(x, y, s=20); plt.xlabel("x"); plt.ylabel("y")
+```
+
+## 3. The model
+
+```python
+with pm.Model() as linreg:
+    # Weakly informative priors
+    alpha = pm.Normal("alpha", mu=0, sigma=10)
+    beta  = pm.Normal("beta",  mu=0, sigma=5)
+    sigma = pm.HalfNormal("sigma", sigma=5)
+
+    mu = alpha + beta * x
+    y_obs = pm.Normal("y_obs", mu=mu, sigma=sigma, observed=y)
+```
+
+Three prior choices worth explaining:
+
+- `alpha ~ Normal(0, 10)`: intercept is on the order of single-digit units; 10 is already wide.
+- `beta ~ Normal(0, 5)`: slope is similarly scaled.
+- `sigma ~ HalfNormal(5)`: noise is non-negative; HalfNormal truncates at 0.
+
+## 4. Prior predictive check
+
+Before fitting, confirm the priors generate plausible datasets:
+
+```python
+with linreg:
+    prior_pred = pm.sample_prior_predictive(samples=200, random_seed=42)
+
+fig, ax = plt.subplots(figsize=(7, 4))
+for i in range(50):
+    ax.plot(x, prior_pred.prior_predictive.y_obs[0, i, :].values.T,
+            "o", alpha=0.08, color="gray")
+ax.plot(x, y, "o", color="orange", label="observed")
+ax.set_xlabel("x"); ax.set_ylabel("y"); ax.legend()
+ax.set_title("Prior predictive samples (gray) vs observed data (orange)")
+```
+
+You want: the observed data falls inside the cloud of prior-predictive samples but isn't dwarfed by them. If the gray cloud spans $y \in [-500, 500]$ and the data is in $[0, 15]$, your priors are **too wide** — the model has no prior constraint.
+
+## 5. Sample the posterior
+
+```python
+with linreg:
+    trace = pm.sample(2000, tune=1000, chains=4, random_seed=42,
+                      target_accept=0.9, progressbar=False)
+```
+
+NUTS runs 4 chains in parallel. `tune=1000` is warmup (not kept); `draws=2000` is kept.
+
+## 6. Diagnostics
+
+```python
+print(az.summary(trace, var_names=["alpha", "beta", "sigma"],
+                 kind="diagnostics"))
+```
+
+What to check:
+
+- `r_hat` for every parameter should be **1.00** (or at most 1.01).
+- `ess_bulk` and `ess_tail` should be **well into the thousands** on a model this simple.
+- No divergent transitions reported.
+
+```python
+az.plot_trace(trace, var_names=["alpha", "beta", "sigma"])
+```
+
+Visually: chains should overlap, no drifts, no stuck regions.
+
+## 7. Posterior summary
+
+```python
+print(az.summary(trace, var_names=["alpha", "beta", "sigma"]))
+```
+
+You should see:
+
+- `alpha` mean ≈ 1.0, 94% HDI containing 1.0
+- `beta` mean ≈ 2.5, 94% HDI containing 2.5
+- `sigma` mean ≈ 0.6
+
+The HDIs (highest-density intervals) are the Bayesian equivalent of confidence intervals — and they have the straightforward interpretation ("95% posterior probability that the parameter is in this range").
+
+## 8. Compare to OLS
+
+```python
+# Quick frequentist baseline
+from sklearn.linear_model import LinearRegression
+ols = LinearRegression().fit(x.reshape(-1, 1), y)
+print(f"OLS α = {ols.intercept_:.3f}, β = {ols.coef_[0]:.3f}")
+```
+
+OLS point estimates should match the posterior means closely. What Bayesian adds:
+
+- **Uncertainty on every parameter**, not just a p-value.
+- **Joint distribution** over $(\alpha, \beta, \sigma)$ — correlations between parameters are explicit.
+- **Posterior predictive** — a distribution over $\hat{y}(x_\text{new})$ that includes both parameter uncertainty and observation noise.
+
+## 9. Posterior predictive check
+
+```python
+with linreg:
+    ppc = pm.sample_posterior_predictive(trace, random_seed=42, progressbar=False)
+
+az.plot_ppc(ppc, num_pp_samples=100)
+```
+
+The density of simulated-data traces should overlap the observed-data density. If not, the model's likelihood is wrong — try Student-t for outliers, or examine what's being missed.
+
+## 10. Plot the posterior mean line + uncertainty band
+
+```python
+# Posterior samples of the regression line
+x_plot = np.linspace(0, 5, 100)
+alpha_samples = trace.posterior["alpha"].values.flatten()
+beta_samples  = trace.posterior["beta"].values.flatten()
+lines = alpha_samples[:, None] + beta_samples[:, None] * x_plot
+
+plt.scatter(x, y, s=20, alpha=0.5)
+plt.plot(x_plot, lines[::50].T, color="C0", alpha=0.08)             # 100 posterior lines
+plt.plot(x_plot, lines.mean(0), color="C1", lw=2, label="posterior mean")
+plt.xlabel("x"); plt.ylabel("y"); plt.legend()
+```
+
+The fan of light-blue lines *is* the uncertainty. Not a standard error on a slope; the actual distribution of plausible regression lines given the data.
+
+## Try this
+
+- Change `sigma = pm.HalfNormal("sigma", sigma=100)`. Re-run. Does the posterior change?
+- Set `n = 5` (tiny data). Compare posterior credible intervals to OLS confidence intervals.
+- Swap `Normal` likelihood for `pm.StudentT("y_obs", nu=4, mu=mu, sigma=sigma, observed=y)` (robust regression). Add 3 outliers to `y`. Which model handles them better?
+- Add a `beta2` for `x**2` term (polynomial regression). Compare `az.compare({"linear": trace, "quadratic": trace2})`.
+
+## Next lab (coming soon)
+
+Hierarchical model on the classical 8-schools dataset, with non-centred parametrisation.

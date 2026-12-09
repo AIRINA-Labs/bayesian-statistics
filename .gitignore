@@ -1,0 +1,14 @@
+/.quarto/
+/_site/
+/_freeze/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+.idea/
+# Bayesian-specific
+traces/
+*.nc

@@ -1,0 +1,64 @@
+---
+title: "2 · Conjugate priors"
+subtitle: "When the posterior is in the same family as the prior, and when that matters"
+---
+
+## The idea
+
+A prior family is **conjugate** to a likelihood family if the posterior stays in the same family as the prior. The update becomes a function of the data acting on the prior's hyperparameters — closed form, no integrals.
+
+Conjugacy is a historical convenience in the age of closed-form math and a pedagogical convenience today. With modern MCMC, conjugacy is no longer required for practical Bayesian analysis. It still matters because:
+
+1. **Fast**. Updates are $O(1)$ in the hyperparameters; no sampling needed.
+2. **Interpretable**. The posterior has an exact form you can reason about.
+3. **Building blocks**. Conjugate updates appear inside Gibbs samplers for larger models.
+
+## The canonical conjugate pairs
+
+| Likelihood | Conjugate prior | Posterior |
+|---|---|---|
+| Bernoulli / Binomial | Beta | Beta |
+| Multinomial / Categorical | Dirichlet | Dirichlet |
+| Poisson | Gamma | Gamma |
+| Exponential | Gamma | Gamma |
+| Normal (known $\sigma^2$, unknown $\mu$) | Normal | Normal |
+| Normal (unknown $\mu, \sigma^2$) | Normal-Inverse-Gamma | Normal-Inverse-Gamma |
+
+Every classical closed-form Bayesian analysis uses one of these pairs.
+
+## The Beta–Binomial update (worked)
+
+If $\theta \sim \text{Beta}(\alpha, \beta)$ and $k \mid \theta \sim \text{Binomial}(n, \theta)$, then
+$$
+\theta \mid k \sim \text{Beta}(\alpha + k, \beta + n - k).
+$$
+
+Interpretation: the Beta$(\alpha, \beta)$ prior is equivalent to "$\alpha - 1$ prior pseudo-heads and $\beta - 1$ pseudo-tails". The data adds $k$ real heads and $n - k$ real tails. The posterior counts are the sum.
+
+## The Normal–Normal update (univariate, known $\sigma^2$)
+
+If $\mu \sim \mathcal{N}(\mu_0, \tau_0^2)$ and $y_1, \ldots, y_n \mid \mu \stackrel{\text{iid}}{\sim} \mathcal{N}(\mu, \sigma^2)$ with $\sigma^2$ known, then
+$$
+\mu \mid y_1, \ldots, y_n \sim \mathcal{N}(\mu_1, \tau_1^2),
+$$
+where
+$$
+\tau_1^{-2} = \tau_0^{-2} + n \sigma^{-2}, \qquad \mu_1 = \tau_1^2 \big( \tau_0^{-2} \mu_0 + n \sigma^{-2} \bar{y} \big).
+$$
+
+Two things to notice:
+
+- **Precisions add**: posterior precision $\tau_1^{-2}$ = prior precision + data precision ($n/\sigma^2$). "Information combines additively in precision."
+- **Posterior mean is a precision-weighted average** of the prior mean $\mu_0$ and the sample mean $\bar{y}$. More data (large $n$) shrinks the posterior toward $\bar{y}$; a very informative prior (small $\tau_0^2$) keeps it near $\mu_0$.
+
+## The limits of conjugacy
+
+- Only a handful of model families admit conjugate priors. The second you need a non-standard likelihood or a prior that encodes real domain knowledge (not a conjugate textbook distribution), the magic breaks.
+- Multivariate extensions are notationally painful.
+- Conjugacy doesn't scale to hierarchical models — covered in Lecture 4.
+
+In practice: use conjugate pairs where they fit (coin flips, email open rates, simple A/B tests). Use MCMC or variational inference (Lecture 3) for everything else.
+
+## Next
+
+→ [Lecture 3 · MCMC](03-mcmc.qmd)

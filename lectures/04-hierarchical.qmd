@@ -1,0 +1,73 @@
+---
+title: "4 · Hierarchical models"
+subtitle: "The Bayesian power move — partial pooling, shrinkage, borrowing strength"
+---
+
+::: {.callout-warning}
+### Status
+Draft outline — expanding with 8-schools-style worked example.
+:::
+
+## The setup
+
+You have data in groups: students in schools, patients in hospitals, sensors on sites, baseball players on teams. Two naive approaches:
+
+- **Pool everything**: treat all data as one big group, fit a single model. Loses between-group structure.
+- **Separate models**: fit one model per group. Fails on small groups (overfits within each).
+
+The Bayesian **hierarchical** model gets the best of both: group-level parameters are drawn from a **population distribution**, which is itself learned from the data. Groups with lots of data are estimated mostly on their own; groups with little data are shrunk toward the population mean.
+
+## A worked structure
+
+Suppose for group $g = 1, \ldots, G$ we observe $y_{g,i}$ with group-level mean $\mu_g$:
+$$
+y_{g,i} \mid \mu_g, \sigma \sim \mathcal{N}(\mu_g, \sigma^2), \qquad \mu_g \mid \mu_\text{pop}, \tau \sim \mathcal{N}(\mu_\text{pop}, \tau^2),
+$$
+with priors on the hyperparameters $\mu_\text{pop}, \tau, \sigma$.
+
+The $\mu_\text{pop}$ and $\tau$ are **shared across groups**. Small-data groups have posterior $\mu_g$ pulled toward $\mu_\text{pop}$ (shrinkage). Large-data groups stay near their own sample mean (the data dominates).
+
+In PyMC:
+
+```python
+import pymc as pm
+import numpy as np
+
+# Suppose data is (G groups, each with n_g observations)
+with pm.Model() as hierarchical:
+    # Hyperpriors (population-level)
+    mu_pop = pm.Normal("mu_pop", mu=0, sigma=10)
+    tau = pm.HalfNormal("tau", sigma=5)
+    sigma = pm.HalfNormal("sigma", sigma=5)
+
+    # Group-level effects
+    mu_g = pm.Normal("mu_g", mu=mu_pop, sigma=tau, shape=G)
+
+    # Likelihood
+    y = pm.Normal("y", mu=mu_g[group_idx], sigma=sigma, observed=observations)
+
+    trace = pm.sample(2000, tune=1000, target_accept=0.95)
+```
+
+## Three things hierarchical models buy you
+
+1. **Partial pooling**: estimates for small groups improve (lower variance) at the cost of mild bias toward the population.
+2. **Automatic multi-level uncertainty**: predictions for a *new* group (never seen in training) correctly draw from the hyperparameter posterior.
+3. **Interpretable structure**: $\tau$ tells you how much groups differ from each other. If $\tau \to 0$, the groups are identical; if $\tau \to \infty$, they are unrelated.
+
+## The classical textbook example: 8 Schools
+
+Gelman's 8-schools example — 8 schools, each with an estimated treatment effect + standard error. A hierarchical model shows that most apparent differences across schools are noise, not real.
+
+## Reparametrisation: non-centred parametrisation
+
+Naive hierarchical models often have posterior geometry with "funnels" — tight correlations between $\tau$ and the $\mu_g$ that make NUTS inefficient. Fix by rewriting as a non-centred model:
+$$
+\mu_g = \mu_\text{pop} + \tau \cdot z_g, \qquad z_g \sim \mathcal{N}(0, 1).
+$$
+
+Mathematically equivalent, geometrically easier for the sampler. **Always try non-centred reparametrisation if your hierarchical model has high divergences.**
+
+## Next
+
+→ [Lecture 5 · Diagnostics and model comparison](05-diagnostics.qmd)

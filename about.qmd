@@ -1,0 +1,56 @@
+---
+title: "About this course"
+---
+
+## Scope and audience
+
+A graduate / professional course on **Bayesian Statistics**, delivered open-access by [AIRINA Labs](https://airina-labs.github.io/AIRINA-Labs/).
+
+## Prerequisites
+
+| Topic | Level needed |
+|---|---|
+| Probability | Joint, conditional, marginal; standard distributions |
+| Statistics (classical) | Likelihood, MLE, hypothesis testing |
+| Linear algebra | Matrices, systems $Ax=b$ |
+| Calculus | Integration (don't need to compute them — PyMC does) |
+| Python | NumPy + matplotlib fluent |
+
+## Software
+
+```bash
+pip install pymc arviz matplotlib numpy pandas
+```
+
+PyMC is pure-Python on JAX or PyTensor backends. No Stan toolchain required.
+
+## Why PyMC
+
+We use PyMC (not Stan or NumPyro) because:
+
+1. **Pythonic.** Model definitions look like standard Python. No separate language.
+2. **Backed by ArviZ.** Diagnostics, posterior plots, model comparison are one-liners.
+3. **Modern samplers.** NUTS + HMC; variational inference where speed matters.
+
+Stan is a defensible alternative (more mature, better papers); NumPyro is defensible for JAX-first pipelines. Pick PyMC when you want the fastest path from problem description to fitted model.
+
+## Licence
+
+- Content: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- Code: MIT
+
+## Citation
+
+```bibtex
+@misc{airina2026bayes,
+  title        = {Bayesian Statistics},
+  author       = {{AIRINA Labs}},
+  year         = {2026},
+  howpublished = {\url{https://airina-labs.github.io/bayesian-statistics/}}
+}
+```
+
+## Related
+
+- Sister sites: [ML](https://airina-labs.github.io/machine-learning/) · [DL](https://airina-labs.github.io/deep-learning/) · [NLP](https://airina-labs.github.io/nlp/) · [RL](https://airina-labs.github.io/reinforcement-learning/) · [MLOps](https://airina-labs.github.io/mlops/) · [TDA](https://airina-labs.github.io/tda/) · [Linear Algebra with Julia](https://airina-labs.github.io/linear-algebra-julia/) · [Numerical Analysis with Python](https://airina-labs.github.io/numerical-analysis-python/)
+- [Bayesian Statistics PDF notes (FR + EN)](https://airina-labs.github.io/courses/applied/statistique-bayesienne/)

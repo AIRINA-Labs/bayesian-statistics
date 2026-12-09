@@ -1,0 +1,101 @@
+---
+title: "5 · Diagnostics and model comparison"
+subtitle: "R-hat, ESS, divergences, posterior predictive checks, LOO-CV"
+---
+
+::: {.callout-warning}
+### Status
+Draft outline — expanding with annotated ArviZ screenshots.
+:::
+
+## MCMC diagnostics (did the sampler work?)
+
+A posterior sample is useless if the chain didn't converge. Four checks, every time:
+
+### 1. R-hat (potential scale reduction)
+
+Run $\geq 4$ chains from different initial points. R-hat compares within-chain variance to between-chain variance. Ideal: $\hat{R} \to 1$. Rule of thumb: $\hat{R} < 1.01$ for every parameter. If $\hat{R} > 1.05$, the chains disagree; you have a convergence problem.
+
+### 2. Effective Sample Size (ESS)
+
+MCMC samples are autocorrelated — 1000 samples from a chain aren't worth 1000 independent samples. ESS measures the equivalent independent sample count. Rule of thumb: $\text{ESS} > 400$ per parameter (bulk and tail), ideally much more.
+
+### 3. Divergences (HMC/NUTS-specific)
+
+NUTS flags steps where the simulator's energy conservation breaks — "divergent transitions". These usually mean the posterior has geometry the sampler can't handle (funnels, ridges). Mitigate:
+
+- Increase `target_accept` (e.g., 0.95 → 0.99) — smaller steps.
+- Reparametrise (non-centred — see Lecture 4).
+- Tighten priors if they're too wide.
+
+A few divergences in warmup are fine; dozens in sampling are a red flag.
+
+### 4. Trace plots and rank plots
+
+Visually: chains should overlap (good mixing), not look like random walks (bad mixing). ArviZ:
+
+```python
+import arviz as az
+az.plot_trace(trace)
+az.plot_rank(trace)   # better than trace plots for diagnosing convergence
+```
+
+## Posterior predictive checks (does the model fit the data?)
+
+Fit the model, generate samples from the posterior predictive distribution, compare to the observed data. If the simulated data doesn't look like the real data, your model is wrong.
+
+```python
+with model:
+    ppc = pm.sample_posterior_predictive(trace)
+
+az.plot_ppc(ppc)   # overlay simulated vs observed
+```
+
+Three common failures:
+
+- **Mean matches, dispersion wrong**: the likelihood is too narrow or wide. Consider Student-t for heavy tails, negative binomial for overdispersion.
+- **Means match, correlations wrong**: missing structure. Add interactions or random effects.
+- **Posterior predictive is multimodal but data isn't**: convergence issue. Check R-hat.
+
+## Model comparison
+
+Three main tools:
+
+### 1. LOO-CV / PSIS-LOO (preferred)
+
+Leave-one-out cross-validation approximated by Pareto-smoothed importance sampling. Fits once, estimates out-of-sample predictive accuracy for each observation.
+
+```python
+loo = az.loo(trace, model)
+print(loo)
+
+# Compare two models
+az.compare({"simple": trace1, "hierarchical": trace2})
+```
+
+Reports `elpd_loo` — expected log predictive density; higher is better. Standard errors on the difference tell you whether the comparison is meaningful.
+
+### 2. WAIC (Watanabe-Akaike IC)
+
+Similar to LOO-CV but a simpler estimator. Usually gives similar rankings. LOO-CV is preferred when it works (check Pareto-k diagnostics).
+
+### 3. Bayes factors
+
+Ratio of marginal likelihoods. Theoretically beautiful; practically fragile (extremely sensitive to prior choice). Use with care.
+
+## The honest workflow
+
+A real Bayesian analysis cycle:
+
+1. **Prior predictive check** — simulate from the prior. Are the simulated datasets plausible? If not, your priors are wrong.
+2. Fit the model.
+3. **Diagnostics**: R-hat, ESS, divergences.
+4. **Posterior predictive check**: does the fitted model generate reasonable data?
+5. If anything in 3–4 looks bad, **iterate on the model**. Don't paper over with "the sampler just needs more iterations".
+6. Only then report point estimates / credible intervals.
+
+Most Bayesian papers skip step 1; a lot skip step 4. The ones that don't are the ones worth copying.
+
+## Return
+
+To [course home](../index.qmd) · or try [Lab 1 · Bayesian linear regression](../labs/01-bayesian-linear-regression.qmd)
