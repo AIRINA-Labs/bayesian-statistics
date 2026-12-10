@@ -40,10 +40,11 @@ Modern computation (NUTS, Hamiltonian Monte Carlo, variational inference) made B
 
 ## How to use this site
 
-- **Lectures** cover the math: definitions, derivations, diagnostics.
-- **Labs** use PyMC to fit models end-to-end — priors through posterior-predictive checks.
-- **Resources** collects canonical references and the modern PPL ecosystem.
-
+::: {.step-cards}
+<div class="step-card"><span class="step-num">1</span><h3>Lectures</h3><p>Mathematical content with figures, proofs, and small illustrative computations.</p></div>
+<div class="step-card"><span class="step-num">2</span><h3>Labs</h3><p>Runnable notebooks you can re-use on your own data.</p></div>
+<div class="step-card"><span class="step-num">3</span><h3>Exercises</h3><p>Twelve problems with solutions — click <em>Random exercise</em> for a shuffled draw.</p></div>
+:::
 ## Lectures
 
 ::: {#lectures-list}
