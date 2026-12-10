@@ -1,0 +1,370 @@
+---
+title: "Exercises"
+subtitle: "A 12-item bank across the 5 lectures and the Bayesian linear regression lab. Click *Random exercise* to draw one."
+author: "AIRINA Labs"
+date: last-modified
+---
+
+The exercises are graded **easy** / **medium** / **hard** and tagged by lecture. Solutions sit behind an expandable *Show solution* fold — try to write yours down first. Items marked **open** have no single correct answer; a satisfactory response is graded on the quality of the argument, not a numeric match.
+
+::: {.exercise-controls}
+<button id="exercise-shuffle" class="btn btn-primary">🎲 Random exercise</button>
+<button id="exercise-show-all" class="btn btn-outline-secondary">Show all</button>
+<span id="exercise-count"></span>
+:::
+
+## The bank
+
+::: {.exercise-card}
+
+**Exercise 01** · *Lecture 1 — The Bayesian setup · easy · formula*
+
+Write Bayes' theorem for parameters $\theta$ given data $y$, labeling the four terms. In what sense are the prior and likelihood "equal partners"?
+
+<details>
+<summary>Show solution</summary>
+
+$$
+\underbrace{p(\theta | y)}_{\text{posterior}} = \frac{\underbrace{p(y | \theta)}_{\text{likelihood}} \cdot \underbrace{p(\theta)}_{\text{prior}}}{\underbrace{p(y)}_{\text{evidence}}}.
+$$
+
+The posterior is proportional to likelihood × prior; the evidence $p(y) = \int p(y|\theta) p(\theta) d\theta$ is a normalising constant (independent of $\theta$) that makes the posterior integrate to 1.
+
+**Equal partners.** On a log scale, $\log p(\theta|y) = \log p(y|\theta) + \log p(\theta) - \log p(y)$. The posterior log-density is the sum of two independently-specifiable pieces. The prior contributes information before the data; the likelihood contributes information from the data. Neither is "correction" or "regularisation" of the other — both are first-class model components.
+
+**Caveat.** In the limit of large data, the likelihood dominates (posterior concentrates near MLE regardless of prior shape, as long as the prior gives nonzero mass to the true parameter). In small-data regimes, the prior matters a lot and must be defensible.
+
+</details>
+:::
+
+::: {.exercise-card}
+
+**Exercise 02** · *Lecture 1 — The Bayesian setup · medium · reasoning*
+
+Name two situations where a Bayesian analysis is clearly preferred over frequentist inference, and one where it is clearly worse.
+
+<details>
+<summary>Show solution</summary>
+
+**Bayesian wins:**
+1. **Small sample with informative priors.** A new drug trial with $n = 30$ patients. Frequentist CIs are wide; a weakly-informative prior (based on related drugs' outcomes) yields a credible interval that is narrower *and* more defensible. The prior is explicit and inspectable, unlike the implicit assumptions of the frequentist analysis.
+2. **Decision theory with cost / loss functions.** When you need the full posterior to compute expected loss under a decision, the Bayesian posterior gives it directly. Frequentist inference gives a point estimate + CI but not a probability distribution over parameters, so expected-loss decisions need additional structure.
+
+**Frequentist wins:**
+1. **Tightly-regulated contexts with no agreed-upon prior.** FDA approval for an entirely new treatment class: no prior is non-controversial, so the most-defensible analysis uses the frequentist framework where only sampling distributions matter. Any Bayesian analysis invites arguments about prior choice.
+
+**Caveat.** The "Bayes vs frequentist" dichotomy is often less sharp than it looks — hierarchical Bayes recovers shrinkage estimators that frequentist can derive, and many "frequentist" results use implicit priors. The real question is often *which assumptions am I making, and are they defensible?* — the framework is secondary.
+
+</details>
+:::
+
+::: {.exercise-card}
+
+**Exercise 03** · *Lecture 2 — Conjugacy · medium · calculation*
+
+Derive the posterior for the Beta-Binomial model: prior $\theta \sim \text{Beta}(\alpha, \beta)$, data $y \sim \text{Binomial}(n, \theta)$ with $y$ successes observed.
+
+<details>
+<summary>Show solution</summary>
+
+Prior:
+$$
+p(\theta) \propto \theta^{\alpha - 1} (1 - \theta)^{\beta - 1}.
+$$
+
+Likelihood (as a function of $\theta$; drop the constants that don't involve $\theta$):
+$$
+p(y | \theta) \propto \theta^y (1 - \theta)^{n - y}.
+$$
+
+Posterior:
+$$
+p(\theta | y) \propto p(y | \theta) \cdot p(\theta) \propto \theta^{\alpha + y - 1} (1 - \theta)^{\beta + n - y - 1}.
+$$
+
+Recognise this as the kernel of a $\text{Beta}(\alpha + y, \beta + n - y)$ distribution. So
+$$
+\boxed{\theta | y \sim \text{Beta}(\alpha + y, \beta + n - y).}
+$$
+
+**Interpretation.** Starting from $\text{Beta}(\alpha, \beta)$ with "pseudo-counts" $(\alpha, \beta)$: update $\alpha \mapsto \alpha + y$ (prior successes + observed successes) and $\beta \mapsto \beta + n - y$ (prior failures + observed failures). The Beta prior is the *conjugate* prior for Binomial — the posterior is in the same family, closed-form, no integration needed.
+
+**Posterior mean.** $\mathbb{E}[\theta | y] = (\alpha + y) / (\alpha + \beta + n)$. A weighted average of the prior mean $\alpha/(\alpha + \beta)$ and the MLE $y/n$, with weights $(\alpha + \beta)$ and $n$ respectively. More data → more weight on MLE.
+
+</details>
+:::
+
+::: {.exercise-card}
+
+**Exercise 04** · *Lecture 2 — Conjugacy · medium · calculation*
+
+For a normal likelihood with known variance $\sigma^2$ and a normal prior $\mu \sim \mathcal{N}(\mu_0, \tau_0^2)$, derive the posterior for $\mu$ given a single observation $y$.
+
+<details>
+<summary>Show solution</summary>
+
+Prior:
+$$
+p(\mu) \propto \exp\!\left(-\frac{(\mu - \mu_0)^2}{2\tau_0^2}\right).
+$$
+
+Likelihood:
+$$
+p(y | \mu) \propto \exp\!\left(-\frac{(y - \mu)^2}{2\sigma^2}\right).
+$$
+
+Multiply and complete the square in $\mu$:
+$$
+p(\mu | y) \propto \exp\!\left( -\frac{1}{2}\left[ \frac{(\mu - \mu_0)^2}{\tau_0^2} + \frac{(\mu - y)^2}{\sigma^2} \right] \right).
+$$
+
+The quadratic in $\mu$ is
+$$
+\mu^2 \left(\frac{1}{\tau_0^2} + \frac{1}{\sigma^2}\right) - 2\mu \left(\frac{\mu_0}{\tau_0^2} + \frac{y}{\sigma^2}\right) + \text{const}.
+$$
+
+Completing the square gives a Gaussian in $\mu$ with:
+$$
+\tau_1^2 = \left(\frac{1}{\tau_0^2} + \frac{1}{\sigma^2}\right)^{-1}, \qquad \mu_1 = \tau_1^2 \left(\frac{\mu_0}{\tau_0^2} + \frac{y}{\sigma^2}\right).
+$$
+
+So
+$$
+\boxed{\mu | y \sim \mathcal{N}(\mu_1, \tau_1^2).}
+$$
+
+**Interpretation.** *Posterior precision = prior precision + data precision.* $\mu_1$ is a precision-weighted average of prior mean and observed $y$. With $n$ observations instead of one, replace $y$ with $\bar y$ and $\sigma^2$ with $\sigma^2/n$. The normal–normal update is the canonical example of how precisions add in Bayesian conjugate updates.
+
+</details>
+:::
+
+::: {.exercise-card}
+
+**Exercise 05** · *Lecture 3 — MCMC · medium · algorithm*
+
+Describe the Metropolis-Hastings algorithm in four steps. What does "detailed balance" guarantee?
+
+<details>
+<summary>Show solution</summary>
+
+**Setup.** Target distribution $\pi(\theta)$ known up to a constant. Proposal distribution $q(\theta' | \theta)$ (easy to sample from).
+
+**The algorithm.** Initialise $\theta_0$. For $t = 1, 2, \ldots$:
+1. Sample proposal $\theta' \sim q(\theta' | \theta_{t-1})$.
+2. Compute acceptance ratio
+$$
+A(\theta', \theta_{t-1}) = \min\!\left(1, \frac{\pi(\theta') \cdot q(\theta_{t-1} | \theta')}{\pi(\theta_{t-1}) \cdot q(\theta' | \theta_{t-1})}\right).
+$$
+3. Draw $u \sim \text{Uniform}(0, 1)$. If $u < A$, set $\theta_t = \theta'$ (accept); else $\theta_t = \theta_{t-1}$ (reject, stay).
+4. Repeat.
+
+**Detailed balance.** The construction ensures that $\pi(\theta) p(\theta \to \theta') = \pi(\theta') p(\theta' \to \theta)$ for all pairs, where $p(\theta \to \theta')$ is the actual transition probability (proposal × accept). Detailed balance guarantees $\pi$ is the stationary distribution of the Markov chain, so samples from the chain (after burn-in) are from $\pi$.
+
+**Why the acceptance ratio has that specific form.** Just enough to balance any asymmetry in the proposal: if $q$ is symmetric ($q(\theta'|\theta) = q(\theta|\theta')$), the ratio simplifies to $\min(1, \pi(\theta')/\pi(\theta))$ — the original Metropolis form. The generalisation to asymmetric $q$ is what makes the method practically useful (adaptive proposals, HMC).
+
+</details>
+:::
+
+::: {.exercise-card}
+
+**Exercise 06** · *Lecture 3 — MCMC · hard · when*
+
+When does Gibbs sampling apply, and why is it attractive when it does?
+
+<details>
+<summary>Show solution</summary>
+
+**When Gibbs applies.** When you can sample from every *full conditional* $p(\theta_j | \theta_{-j}, y)$ exactly — i.e., for each coordinate, the distribution of $\theta_j$ given all other coordinates and the data is a known tractable distribution.
+
+**Why attractive.**
+1. **No tuning.** Metropolis-Hastings requires choosing proposal variance; Gibbs has no free parameter — just sample from each conditional in turn.
+2. **100% acceptance.** Every proposed update is from the exact conditional, so every step moves (no wasted rejections).
+3. **Natural for hierarchical models.** Models with layers of latent variables (e.g., LDA, hierarchical Bayes) often have conjugate conditionals at every layer; Gibbs is the most-natural inference algorithm.
+
+**When Gibbs doesn't apply.** If any full conditional is intractable, you cannot do pure Gibbs. Options:
+- *Metropolis-within-Gibbs*: use an MH step for the hard coordinate while using exact conditionals for the rest.
+- *Augmentation*: introduce auxiliary variables to make all conditionals tractable (e.g., Pólya-Gamma for logistic regression).
+- *Switch to HMC / NUTS*: more robust for complex geometries; implemented in PyMC, Stan, NumPyro.
+
+**Caveat.** Gibbs mixes slowly when parameters are strongly correlated (the conditional updates become tiny moves in the directions of correlation). HMC / NUTS scale better in high dimensions precisely because they exploit gradient information to avoid this. For problems with $\dim(\theta) > 10$ and non-trivial correlations, prefer HMC.
+
+</details>
+:::
+
+::: {.exercise-card}
+
+**Exercise 07** · *Lecture 4 — Hierarchical · medium · model*
+
+A pharmacology study measures drug effect in 20 hospitals, with $n_j$ patients per hospital. Explain the three modeling choices (no pooling / complete pooling / partial pooling) and when each is right.
+
+<details>
+<summary>Show solution</summary>
+
+Let $\mu_j$ be the mean drug effect at hospital $j$, estimated from $n_j$ patients.
+
+- **No pooling** (separate per hospital). Each $\mu_j$ estimated independently from hospital $j$'s data alone. Pros: no cross-contamination; each hospital's estimate is "pure." Cons: small-$n_j$ hospitals have very noisy estimates; no information shared.
+- **Complete pooling** (one mean for all). Treat all 20 hospitals as one dataset; estimate a single $\mu$. Pros: large effective sample size. Cons: assumes hospitals are identical; ignores the real cross-hospital variation.
+- **Partial pooling / hierarchical.** $\mu_j \sim \mathcal{N}(\mu_0, \tau^2)$, with $\mu_0, \tau$ themselves hyperparameters (typically with weak priors). Each hospital's estimate is pulled toward the global mean $\mu_0$, with strength determined by $\tau$ relative to $\sigma^2/n_j$. Small hospitals get pulled more; large hospitals less.
+
+**When each is right.**
+- No pooling: hospitals are *qualitatively different* and shouldn't inform each other.
+- Complete pooling: hospitals are *identical* and sample is just split by site.
+- Partial pooling: hospitals differ but are *exchangeable* — the realistic middle-ground assumption for most multi-site studies.
+
+**Operational benefit.** Partial pooling yields *better estimates for every hospital*, not just a nice global summary. Small-$n_j$ hospitals borrow strength from the group; large-$n_j$ hospitals are left mostly alone. In the Rubin 1981 "8 schools" example, this literally rescued a dataset from spurious cross-school differences.
+
+</details>
+:::
+
+::: {.exercise-card}
+
+**Exercise 08** · *Lecture 4 — Hierarchical · medium · shrinkage*
+
+In a hierarchical Bayesian model, posterior estimates for individual units are shrunk toward the group mean. Explain intuitively what this shrinkage does and why it reduces total error.
+
+<details>
+<summary>Show solution</summary>
+
+**What shrinkage does.** For unit $j$ with few observations, its MLE $\bar y_j$ is noisy (high variance, could be far from the true $\mu_j$). The hierarchical posterior interpolates between $\bar y_j$ and the global mean $\mu_0$: the fewer observations, the more weight on $\mu_0$. The posterior mean is
+$$
+\hat \mu_j \approx \lambda_j \bar y_j + (1 - \lambda_j) \mu_0, \quad \lambda_j = \frac{n_j / \sigma^2}{n_j / \sigma^2 + 1/\tau^2}.
+$$
+
+**Why it reduces total error.** Over the $J$ units, the total MSE is
+$$
+\sum_j \mathbb{E}[(\hat\mu_j - \mu_j)^2] = \sum_j \text{Bias}^2(\hat\mu_j) + \sum_j \text{Var}(\hat\mu_j).
+$$
+
+MLE $\bar y_j$ is unbiased but high-variance. Shrinkage introduces *controlled bias* (toward $\mu_0$) in exchange for *reduced variance*. The James–Stein result (1961) proved: for any $J \ge 3$ normal means, there exists a shrinkage estimator that *dominates* the MLE in total MSE — uniformly, for all true $\mu_1, \ldots, \mu_J$. Hierarchical Bayes achieves this with an explicit model of the group structure.
+
+**The counter-intuitive bit.** Even when units are genuinely different, pulling noisy estimates toward the group mean improves accuracy on average. The gain is largest when units are similar and when $n_j$ is small; disappears when $n_j$ is huge. "Trust the group when you don't know the individual well" is the operational summary.
+
+</details>
+:::
+
+::: {.exercise-card}
+
+**Exercise 09** · *Lecture 5 — Diagnostics · easy · tools*
+
+Name three convergence diagnostics for MCMC samples and what each tells you.
+
+<details>
+<summary>Show solution</summary>
+
+1. **$\hat R$ (Gelman-Rubin statistic).** Compares within-chain variance to between-chain variance. If multiple chains started from different initial points have converged to the same distribution, $\hat R \approx 1$. Rule of thumb: $\hat R < 1.01$ is good; $\hat R > 1.1$ is bad. Modern Stan/PyMC use *rank-normalised* $\hat R$ which is more robust to heavy tails.
+2. **Effective Sample Size (ESS).** The number of *independent* draws your correlated MCMC samples are equivalent to. For autocorrelated MCMC, $N_{\text{eff}} < N_{\text{draws}}$. Rule of thumb: $N_{\text{eff}} \ge 400$ for stable inference on tail quantiles; much less for means. ESS per parameter — a tail quantile needs more samples than a central moment.
+3. **Trace plots.** Visual: the time series of $\theta^{(t)}$ for each chain. A good trace looks like "fat hairy caterpillars" of similar means across chains (mixed well). A bad trace shows chains stuck at different levels, slow trends, or drift — a sign of non-convergence.
+
+**Combined practice.** Run $\ge 4$ chains, compute $\hat R$ and ESS per parameter, visually inspect trace plots for the slowest-mixing parameter. If any chain shows pathology, address it (reparameterisation, non-centered formulation, better priors) before accepting the posterior.
+
+**Modern tooling.** ArviZ wraps all these diagnostics in Python; its `az.summary()` reports $\hat R$, ESS-bulk, and ESS-tail per parameter. Stan, PyMC, and NumPyro all output these natively.
+
+</details>
+:::
+
+::: {.exercise-card}
+
+**Exercise 10** · *Lecture 5 — Diagnostics · medium · ppc*
+
+What is a posterior predictive check? Describe the procedure and give one example of what it catches.
+
+<details>
+<summary>Show solution</summary>
+
+**Procedure.** Given fitted posterior $p(\theta | y)$:
+1. Sample $M$ draws from the posterior: $\theta^{(1)}, \ldots, \theta^{(M)}$.
+2. For each $\theta^{(m)}$, simulate a fresh dataset $\tilde y^{(m)} \sim p(y | \theta^{(m)})$ of the same size as the observed.
+3. Compute summary statistics (mean, variance, max, min, $q_{95}$, custom) of both the observed $y$ and the replicated $\tilde y^{(m)}$.
+4. Visualise: histograms of each summary statistic from the replicates with a vertical line at the observed value.
+
+**What a healthy PPC looks like.** The observed statistic sits comfortably within the bulk of the replicated distribution. The model can generate data like the data you observed.
+
+**What it catches.** Model misspecification not visible in parameter posteriors. Example:
+- Fitting a Poisson GLM to count data; the posterior for $\lambda$ looks fine. PPC: the observed variance is much larger than the replicated variance — Poisson's mean-variance equality assumption is violated. The data has over-dispersion; use negative binomial or Poisson-gamma mixture instead. Posterior on $\lambda$ was correct given the Poisson assumption; it just had nothing to say about the assumption being wrong.
+
+**Rule.** Always do PPC after Bayesian fitting. Parameters can be "well-estimated" under a wrong model; PPC reveals the wrongness.
+
+</details>
+:::
+
+::: {.exercise-card}
+
+**Exercise 11** · *Lecture 5 — Diagnostics · hard · alternatives*
+
+Name three situations where MCMC is the wrong tool, and what to use instead.
+
+<details>
+<summary>Show solution</summary>
+
+1. **High-dimensional models with tractable gradients.** For $\dim(\theta) > 10^3$ (e.g., Bayesian neural networks, latent variable models), MCMC mixing becomes impractical. **Alternative:** Variational inference (VI). Approximate $p(\theta|y)$ by a simpler family $q_\phi(\theta)$ (mean-field Gaussian, normalising flow) and optimise $\phi$ to minimise KL$(q_\phi \| p)$. Fast, deterministic, scalable. Caveat: VI *underestimates posterior variance* (mode-seeking), so it's biased for interval estimation.
+2. **Real-time inference under strict latency.** MCMC takes seconds to minutes per posterior; Kalman-filter-type recursive Bayes updates take microseconds. **Alternative:** For linear Gaussian: Kalman filter. For non-linear/non-Gaussian: extended Kalman, unscented Kalman, or particle filters (sequential Monte Carlo).
+3. **Point estimates sufficient; no distribution needed.** If you only care about the posterior mode (MAP) or posterior mean, run optimisation to find them directly. **Alternative:** Laplace approximation (Taylor-expand log-posterior around MAP; Hessian gives the covariance). Cheap, works well in moderate dimensions, standard in Bayesian GLMs (INLA, `rstanarm` optimisation).
+
+**Fourth case.** Massive data (millions of observations) with simple likelihood. MCMC gets O(n) cost per iteration; prohibitive. **Alternative:** stochastic VI (Hoffman et al. 2013), Hamiltonian Monte Carlo on subsampled data (SG-HMC with caveats), or just-skip-Bayes and use regularised MLE if the goal is prediction. Bayes is a modelling choice, not a mandate.
+
+</details>
+:::
+
+::: {.exercise-card}
+
+**Exercise 12** · *Lab 1 — Bayesian linear regression · easy · formulas*
+
+For Bayesian linear regression $y = X\beta + \varepsilon$ with $\varepsilon \sim \mathcal{N}(0, \sigma^2 I)$ and Gaussian prior $\beta \sim \mathcal{N}(0, \tau^2 I)$ (known $\sigma, \tau$), write the posterior for $\beta$.
+
+<details>
+<summary>Show solution</summary>
+
+The posterior is Gaussian by conjugacy:
+$$
+\beta | y \sim \mathcal{N}(\mu_\beta, \Sigma_\beta),
+$$
+with
+$$
+\Sigma_\beta = \left(\frac{1}{\sigma^2} X^\top X + \frac{1}{\tau^2} I\right)^{-1}, \qquad \mu_\beta = \frac{1}{\sigma^2} \Sigma_\beta X^\top y.
+$$
+
+**Interpretation.**
+- The posterior *precision* is the sum of data precision ($X^\top X / \sigma^2$) and prior precision ($I/\tau^2$).
+- The posterior mean is a *ridge-regression* solution with regularisation $\lambda = \sigma^2 / \tau^2$:
+$$
+\mu_\beta = (X^\top X + \lambda I)^{-1} X^\top y.
+$$
+Ridge regression is the posterior mode / mean of this exact Bayesian setup.
+
+**Connection to frequentist.** A Gaussian prior on $\beta$ corresponds to $\ell_2$ regularisation; a Laplace prior corresponds to $\ell_1$ (lasso). "Bayesian regularisation" and "frequentist penalty" are equivalent for these conjugate cases, with the regularisation strength set by the prior variance.
+
+**When to go full Bayes.** When you need credible intervals on each $\beta_j$ (easy: $\mu_\beta \pm 1.96 \sqrt{\Sigma_{jj}}$) or on predictions (propagate $\Sigma_\beta$ through the new-$X$ prediction). Point estimate alone — just use ridge.
+
+</details>
+:::
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const cards = Array.from(document.querySelectorAll('.exercise-card'));
+  const shuffleBtn = document.getElementById('exercise-shuffle');
+  const showAllBtn = document.getElementById('exercise-show-all');
+  const counter = document.getElementById('exercise-count');
+  let lastIdx = -1;
+
+  function showAll() {
+    cards.forEach(c => c.style.display = '');
+    counter.textContent = `Showing all ${cards.length}`;
+  }
+  function showRandom() {
+    if (cards.length === 0) return;
+    let idx;
+    do { idx = Math.floor(Math.random() * cards.length); }
+    while (cards.length > 1 && idx === lastIdx);
+    lastIdx = idx;
+    cards.forEach((c, i) => c.style.display = (i === idx) ? '' : 'none');
+    counter.textContent = `Exercise ${idx + 1} of ${cards.length}`;
+    cards[idx].scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
+  shuffleBtn.addEventListener('click', showRandom);
+  showAllBtn.addEventListener('click', showAll);
+  showAll();
+});
+</script>
+
+Return to the [course home](index.qmd).

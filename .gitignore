@@ -12,3 +12,5 @@ Thumbs.db
 # Bayesian-specific
 traces/
 *.nc
+
+**/*.quarto_ipynb
