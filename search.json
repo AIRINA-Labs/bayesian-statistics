@@ -70,6 +70,443 @@
     ]
   },
   {
+    "objectID": "labs/01-bayesian-linear-regression.html",
+    "href": "labs/01-bayesian-linear-regression.html",
+    "title": "Lab 1 · Bayesian linear regression",
+    "section": "",
+    "text": "Fit a Bayesian linear regression end to end:\n\nGenerate synthetic data from a known model.\nPrior predictive check: are the priors reasonable?\nSample the posterior with NUTS.\nMCMC diagnostics: R-hat, ESS, divergences.\nPosterior predictive check: does the model regenerate plausible data?\nCompare to OLS to see what Bayesian uncertainty adds.\n\nRuns in ~20 seconds on CPU.",
+    "crumbs": [
+      "Overview",
+      "Labs",
+      "Lab 1 · Bayesian linear regression"
+    ]
+  },
+  {
+    "objectID": "labs/01-bayesian-linear-regression.html#goal",
+    "href": "labs/01-bayesian-linear-regression.html#goal",
+    "title": "Lab 1 · Bayesian linear regression",
+    "section": "",
+    "text": "Fit a Bayesian linear regression end to end:\n\nGenerate synthetic data from a known model.\nPrior predictive check: are the priors reasonable?\nSample the posterior with NUTS.\nMCMC diagnostics: R-hat, ESS, divergences.\nPosterior predictive check: does the model regenerate plausible data?\nCompare to OLS to see what Bayesian uncertainty adds.\n\nRuns in ~20 seconds on CPU.",
+    "crumbs": [
+      "Overview",
+      "Labs",
+      "Lab 1 · Bayesian linear regression"
+    ]
+  },
+  {
+    "objectID": "labs/01-bayesian-linear-regression.html#setup",
+    "href": "labs/01-bayesian-linear-regression.html#setup",
+    "title": "Lab 1 · Bayesian linear regression",
+    "section": "1. Setup",
+    "text": "1. Setup\nimport numpy as np\nimport matplotlib.pyplot as plt\nimport pymc as pm\nimport arviz as az\n\nrng = np.random.default_rng(42)",
+    "crumbs": [
+      "Overview",
+      "Labs",
+      "Lab 1 · Bayesian linear regression"
+    ]
+  },
+  {
+    "objectID": "labs/01-bayesian-linear-regression.html#synthetic-data",
+    "href": "labs/01-bayesian-linear-regression.html#synthetic-data",
+    "title": "Lab 1 · Bayesian linear regression",
+    "section": "2. Synthetic data",
+    "text": "2. Synthetic data\nGenerate 50 observations from y = \\alpha + \\beta x + \\varepsilon with \\alpha = 1, \\beta = 2.5, \\sigma = 0.6:\nn = 50\nalpha_true, beta_true, sigma_true = 1.0, 2.5, 0.6\nx = rng.uniform(0, 5, size=n)\ny = alpha_true + beta_true * x + sigma_true * rng.standard_normal(n)\n\nplt.scatter(x, y, s=20); plt.xlabel(\"x\"); plt.ylabel(\"y\")",
+    "crumbs": [
+      "Overview",
+      "Labs",
+      "Lab 1 · Bayesian linear regression"
+    ]
+  },
+  {
+    "objectID": "labs/01-bayesian-linear-regression.html#the-model",
+    "href": "labs/01-bayesian-linear-regression.html#the-model",
+    "title": "Lab 1 · Bayesian linear regression",
+    "section": "3. The model",
+    "text": "3. The model\nwith pm.Model() as linreg:\n    # Weakly informative priors\n    alpha = pm.Normal(\"alpha\", mu=0, sigma=10)\n    beta  = pm.Normal(\"beta\",  mu=0, sigma=5)\n    sigma = pm.HalfNormal(\"sigma\", sigma=5)\n\n    mu = alpha + beta * x\n    y_obs = pm.Normal(\"y_obs\", mu=mu, sigma=sigma, observed=y)\nThree prior choices worth explaining:\n\nalpha ~ Normal(0, 10): intercept is on the order of single-digit units; 10 is already wide.\nbeta ~ Normal(0, 5): slope is similarly scaled.\nsigma ~ HalfNormal(5): noise is non-negative; HalfNormal truncates at 0.",
+    "crumbs": [
+      "Overview",
+      "Labs",
+      "Lab 1 · Bayesian linear regression"
+    ]
+  },
+  {
+    "objectID": "labs/01-bayesian-linear-regression.html#prior-predictive-check",
+    "href": "labs/01-bayesian-linear-regression.html#prior-predictive-check",
+    "title": "Lab 1 · Bayesian linear regression",
+    "section": "4. Prior predictive check",
+    "text": "4. Prior predictive check\nBefore fitting, confirm the priors generate plausible datasets:\nwith linreg:\n    prior_pred = pm.sample_prior_predictive(samples=200, random_seed=42)\n\nfig, ax = plt.subplots(figsize=(7, 4))\nfor i in range(50):\n    ax.plot(x, prior_pred.prior_predictive.y_obs[0, i, :].values.T,\n            \"o\", alpha=0.08, color=\"gray\")\nax.plot(x, y, \"o\", color=\"orange\", label=\"observed\")\nax.set_xlabel(\"x\"); ax.set_ylabel(\"y\"); ax.legend()\nax.set_title(\"Prior predictive samples (gray) vs observed data (orange)\")\nYou want: the observed data falls inside the cloud of prior-predictive samples but isn’t dwarfed by them. If the gray cloud spans y \\in [-500, 500] and the data is in [0, 15], your priors are too wide — the model has no prior constraint.",
+    "crumbs": [
+      "Overview",
+      "Labs",
+      "Lab 1 · Bayesian linear regression"
+    ]
+  },
+  {
+    "objectID": "labs/01-bayesian-linear-regression.html#sample-the-posterior",
+    "href": "labs/01-bayesian-linear-regression.html#sample-the-posterior",
+    "title": "Lab 1 · Bayesian linear regression",
+    "section": "5. Sample the posterior",
+    "text": "5. Sample the posterior\nwith linreg:\n    trace = pm.sample(2000, tune=1000, chains=4, random_seed=42,\n                      target_accept=0.9, progressbar=False)\nNUTS runs 4 chains in parallel. tune=1000 is warmup (not kept); draws=2000 is kept.",
+    "crumbs": [
+      "Overview",
+      "Labs",
+      "Lab 1 · Bayesian linear regression"
+    ]
+  },
+  {
+    "objectID": "labs/01-bayesian-linear-regression.html#diagnostics",
+    "href": "labs/01-bayesian-linear-regression.html#diagnostics",
+    "title": "Lab 1 · Bayesian linear regression",
+    "section": "6. Diagnostics",
+    "text": "6. Diagnostics\nprint(az.summary(trace, var_names=[\"alpha\", \"beta\", \"sigma\"],\n                 kind=\"diagnostics\"))\nWhat to check:\n\nr_hat for every parameter should be 1.00 (or at most 1.01).\ness_bulk and ess_tail should be well into the thousands on a model this simple.\nNo divergent transitions reported.\n\naz.plot_trace(trace, var_names=[\"alpha\", \"beta\", \"sigma\"])\nVisually: chains should overlap, no drifts, no stuck regions.",
+    "crumbs": [
+      "Overview",
+      "Labs",
+      "Lab 1 · Bayesian linear regression"
+    ]
+  },
+  {
+    "objectID": "labs/01-bayesian-linear-regression.html#posterior-summary",
+    "href": "labs/01-bayesian-linear-regression.html#posterior-summary",
+    "title": "Lab 1 · Bayesian linear regression",
+    "section": "7. Posterior summary",
+    "text": "7. Posterior summary\nprint(az.summary(trace, var_names=[\"alpha\", \"beta\", \"sigma\"]))\nYou should see:\n\nalpha mean ≈ 1.0, 94% HDI containing 1.0\nbeta mean ≈ 2.5, 94% HDI containing 2.5\nsigma mean ≈ 0.6\n\nThe HDIs (highest-density intervals) are the Bayesian equivalent of confidence intervals — and they have the straightforward interpretation (“95% posterior probability that the parameter is in this range”).",
+    "crumbs": [
+      "Overview",
+      "Labs",
+      "Lab 1 · Bayesian linear regression"
+    ]
+  },
+  {
+    "objectID": "labs/01-bayesian-linear-regression.html#compare-to-ols",
+    "href": "labs/01-bayesian-linear-regression.html#compare-to-ols",
+    "title": "Lab 1 · Bayesian linear regression",
+    "section": "8. Compare to OLS",
+    "text": "8. Compare to OLS\n# Quick frequentist baseline\nfrom sklearn.linear_model import LinearRegression\nols = LinearRegression().fit(x.reshape(-1, 1), y)\nprint(f\"OLS α = {ols.intercept_:.3f}, β = {ols.coef_[0]:.3f}\")\nOLS point estimates should match the posterior means closely. What Bayesian adds:\n\nUncertainty on every parameter, not just a p-value.\nJoint distribution over (\\alpha, \\beta, \\sigma) — correlations between parameters are explicit.\nPosterior predictive — a distribution over \\hat{y}(x_\\text{new}) that includes both parameter uncertainty and observation noise.",
+    "crumbs": [
+      "Overview",
+      "Labs",
+      "Lab 1 · Bayesian linear regression"
+    ]
+  },
+  {
+    "objectID": "labs/01-bayesian-linear-regression.html#posterior-predictive-check",
+    "href": "labs/01-bayesian-linear-regression.html#posterior-predictive-check",
+    "title": "Lab 1 · Bayesian linear regression",
+    "section": "9. Posterior predictive check",
+    "text": "9. Posterior predictive check\nwith linreg:\n    ppc = pm.sample_posterior_predictive(trace, random_seed=42, progressbar=False)\n\naz.plot_ppc(ppc, num_pp_samples=100)\nThe density of simulated-data traces should overlap the observed-data density. If not, the model’s likelihood is wrong — try Student-t for outliers, or examine what’s being missed.",
+    "crumbs": [
+      "Overview",
+      "Labs",
+      "Lab 1 · Bayesian linear regression"
+    ]
+  },
+  {
+    "objectID": "labs/01-bayesian-linear-regression.html#plot-the-posterior-mean-line-uncertainty-band",
+    "href": "labs/01-bayesian-linear-regression.html#plot-the-posterior-mean-line-uncertainty-band",
+    "title": "Lab 1 · Bayesian linear regression",
+    "section": "10. Plot the posterior mean line + uncertainty band",
+    "text": "10. Plot the posterior mean line + uncertainty band\n# Posterior samples of the regression line\nx_plot = np.linspace(0, 5, 100)\nalpha_samples = trace.posterior[\"alpha\"].values.flatten()\nbeta_samples  = trace.posterior[\"beta\"].values.flatten()\nlines = alpha_samples[:, None] + beta_samples[:, None] * x_plot\n\nplt.scatter(x, y, s=20, alpha=0.5)\nplt.plot(x_plot, lines[::50].T, color=\"C0\", alpha=0.08)             # 100 posterior lines\nplt.plot(x_plot, lines.mean(0), color=\"C1\", lw=2, label=\"posterior mean\")\nplt.xlabel(\"x\"); plt.ylabel(\"y\"); plt.legend()\nThe fan of light-blue lines is the uncertainty. Not a standard error on a slope; the actual distribution of plausible regression lines given the data.",
+    "crumbs": [
+      "Overview",
+      "Labs",
+      "Lab 1 · Bayesian linear regression"
+    ]
+  },
+  {
+    "objectID": "labs/01-bayesian-linear-regression.html#try-this",
+    "href": "labs/01-bayesian-linear-regression.html#try-this",
+    "title": "Lab 1 · Bayesian linear regression",
+    "section": "Try this",
+    "text": "Try this\n\nChange sigma = pm.HalfNormal(\"sigma\", sigma=100). Re-run. Does the posterior change?\nSet n = 5 (tiny data). Compare posterior credible intervals to OLS confidence intervals.\nSwap Normal likelihood for pm.StudentT(\"y_obs\", nu=4, mu=mu, sigma=sigma, observed=y) (robust regression). Add 3 outliers to y. Which model handles them better?\nAdd a beta2 for x**2 term (polynomial regression). Compare az.compare({\"linear\": trace, \"quadratic\": trace2}).",
+    "crumbs": [
+      "Overview",
+      "Labs",
+      "Lab 1 · Bayesian linear regression"
+    ]
+  },
+  {
+    "objectID": "labs/01-bayesian-linear-regression.html#next-lab-coming-soon",
+    "href": "labs/01-bayesian-linear-regression.html#next-lab-coming-soon",
+    "title": "Lab 1 · Bayesian linear regression",
+    "section": "Next lab (coming soon)",
+    "text": "Next lab (coming soon)\nHierarchical model on the classical 8-schools dataset, with non-centred parametrisation.",
+    "crumbs": [
+      "Overview",
+      "Labs",
+      "Lab 1 · Bayesian linear regression"
+    ]
+  },
+  {
+    "objectID": "resources.html",
+    "href": "resources.html",
+    "title": "Resources",
+    "section": "",
+    "text": "Gelman, Carlin, Stern, Dunson, Vehtari, Rubin, Bayesian Data Analysis (3rd ed., 2013). The reference. Free PDF: http://www.stat.columbia.edu/~gelman/book/.\nMcElreath, Statistical Rethinking (2nd ed., 2020). The most accessible modern text. Companion lectures: https://www.youtube.com/@rmcelreath.\nKruschke, Doing Bayesian Data Analysis (2nd ed., 2014). Puppy-forward, friendly, thorough.\nLambert, A Student’s Guide to Bayesian Statistics (2018). Shorter and more approachable.",
+    "crumbs": [
+      "Overview",
+      "Resources"
+    ]
+  },
+  {
+    "objectID": "resources.html#canonical-textbooks",
+    "href": "resources.html#canonical-textbooks",
+    "title": "Resources",
+    "section": "",
+    "text": "Gelman, Carlin, Stern, Dunson, Vehtari, Rubin, Bayesian Data Analysis (3rd ed., 2013). The reference. Free PDF: http://www.stat.columbia.edu/~gelman/book/.\nMcElreath, Statistical Rethinking (2nd ed., 2020). The most accessible modern text. Companion lectures: https://www.youtube.com/@rmcelreath.\nKruschke, Doing Bayesian Data Analysis (2nd ed., 2014). Puppy-forward, friendly, thorough.\nLambert, A Student’s Guide to Bayesian Statistics (2018). Shorter and more approachable.",
+    "crumbs": [
+      "Overview",
+      "Resources"
+    ]
+  },
+  {
+    "objectID": "resources.html#modern-references",
+    "href": "resources.html#modern-references",
+    "title": "Resources",
+    "section": "Modern references",
+    "text": "Modern references\n\nBetancourt (2017), A Conceptual Introduction to Hamiltonian Monte Carlo. https://arxiv.org/abs/1701.02434 — the clearest explanation of why HMC works.\nVehtari et al. (2017), Practical Bayesian model evaluation using leave-one-out cross-validation and WAIC. LOO-CV paper.\nBayesian Workflow (Gelman, Vehtari, Simpson, et al. 2020). https://arxiv.org/abs/2011.01808 — the honest playbook.",
+    "crumbs": [
+      "Overview",
+      "Resources"
+    ]
+  },
+  {
+    "objectID": "resources.html#ppl-ecosystem",
+    "href": "resources.html#ppl-ecosystem",
+    "title": "Resources",
+    "section": "PPL ecosystem",
+    "text": "PPL ecosystem\n\n\n\n\n\n\n\n\nPackage\nBackend\nBest for\n\n\n\n\nPyMC\nPyTensor / JAX\nPythonic model definition, batteries included\n\n\nStan (rstan, pystan, cmdstan)\nC++ compiler\nResearch, maximum sampling efficiency\n\n\nNumPyro\nJAX\nJAX-native pipelines, fast NUTS on GPU\n\n\nPyro\nPyTorch\nDeep probabilistic programming, variational inference\n\n\nEdward2 (TFP)\nTensorFlow\nGoogle ecosystem\n\n\nTuring.jl\nJulia\nJulia ecosystem, flexible modelling\n\n\n\nThe modern starter stack: PyMC + ArviZ for everything until you hit a limit.",
+    "crumbs": [
+      "Overview",
+      "Resources"
+    ]
+  },
+  {
+    "objectID": "resources.html#diagnostics-visualisation",
+    "href": "resources.html#diagnostics-visualisation",
+    "title": "Resources",
+    "section": "Diagnostics / visualisation",
+    "text": "Diagnostics / visualisation\n\nArviZ: https://python.arviz.org/ — diagnostics, plots, LOO-CV. The companion to any PPL.\nTrace, rank, pair, forest plots — standard idioms. See ArviZ gallery.",
+    "crumbs": [
+      "Overview",
+      "Resources"
+    ]
+  },
+  {
+    "objectID": "resources.html#related-airina-courses",
+    "href": "resources.html#related-airina-courses",
+    "title": "Resources",
+    "section": "Related AIRINA courses",
+    "text": "Related AIRINA courses\n\nMachine Learning — frequentist baselines\nDeep Learning — variational inference is Bayesian deep learning\nNumerical Analysis with Python — Monte Carlo integration\nTDA — persistent-homology confidence bands are usually Bayesian bootstraps",
+    "crumbs": [
+      "Overview",
+      "Resources"
+    ]
+  },
+  {
+    "objectID": "resources.html#suggested-exercise-sequence",
+    "href": "resources.html#suggested-exercise-sequence",
+    "title": "Resources",
+    "section": "Suggested exercise sequence",
+    "text": "Suggested exercise sequence\n\nReproduce Lab 1 on a real dataset (Boston housing or your own). Add posterior-predictive checks and interpret.\nImplement Lecture 2’s Beta-Binomial update by hand on A/B test data. Compare to a frequentist two-sample test.\nBuild an 8-schools-style hierarchical model on a real dataset you have — any grouped data works. Compare pooled vs separate vs hierarchical fits.\nReplace the Normal likelihood in Lab 1 with Student-t. Add outliers. Compare robustness.\nTry the same model in NumPyro — same math, different code, 10× faster on GPU.",
+    "crumbs": [
+      "Overview",
+      "Resources"
+    ]
+  },
+  {
+    "objectID": "lectures/02-conjugacy.html",
+    "href": "lectures/02-conjugacy.html",
+    "title": "2 · Conjugate priors",
+    "section": "",
+    "text": "A prior family is conjugate to a likelihood family if the posterior stays in the same family as the prior. The update becomes a function of the data acting on the prior’s hyperparameters — closed form, no integrals.\nConjugacy is a historical convenience in the age of closed-form math and a pedagogical convenience today. With modern MCMC, conjugacy is no longer required for practical Bayesian analysis. It still matters because:\n\nFast. Updates are O(1) in the hyperparameters; no sampling needed.\nInterpretable. The posterior has an exact form you can reason about.\nBuilding blocks. Conjugate updates appear inside Gibbs samplers for larger models.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "2 · Conjugate priors"
+    ]
+  },
+  {
+    "objectID": "lectures/02-conjugacy.html#the-idea",
+    "href": "lectures/02-conjugacy.html#the-idea",
+    "title": "2 · Conjugate priors",
+    "section": "",
+    "text": "A prior family is conjugate to a likelihood family if the posterior stays in the same family as the prior. The update becomes a function of the data acting on the prior’s hyperparameters — closed form, no integrals.\nConjugacy is a historical convenience in the age of closed-form math and a pedagogical convenience today. With modern MCMC, conjugacy is no longer required for practical Bayesian analysis. It still matters because:\n\nFast. Updates are O(1) in the hyperparameters; no sampling needed.\nInterpretable. The posterior has an exact form you can reason about.\nBuilding blocks. Conjugate updates appear inside Gibbs samplers for larger models.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "2 · Conjugate priors"
+    ]
+  },
+  {
+    "objectID": "lectures/02-conjugacy.html#the-canonical-conjugate-pairs",
+    "href": "lectures/02-conjugacy.html#the-canonical-conjugate-pairs",
+    "title": "2 · Conjugate priors",
+    "section": "The canonical conjugate pairs",
+    "text": "The canonical conjugate pairs\n\n\n\n\n\n\n\n\nLikelihood\nConjugate prior\nPosterior\n\n\n\n\nBernoulli / Binomial\nBeta\nBeta\n\n\nMultinomial / Categorical\nDirichlet\nDirichlet\n\n\nPoisson\nGamma\nGamma\n\n\nExponential\nGamma\nGamma\n\n\nNormal (known \\sigma^2, unknown \\mu)\nNormal\nNormal\n\n\nNormal (unknown \\mu, \\sigma^2)\nNormal-Inverse-Gamma\nNormal-Inverse-Gamma\n\n\n\nEvery classical closed-form Bayesian analysis uses one of these pairs.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "2 · Conjugate priors"
+    ]
+  },
+  {
+    "objectID": "lectures/02-conjugacy.html#the-betabinomial-update-worked",
+    "href": "lectures/02-conjugacy.html#the-betabinomial-update-worked",
+    "title": "2 · Conjugate priors",
+    "section": "The Beta–Binomial update (worked)",
+    "text": "The Beta–Binomial update (worked)\nIf \\theta \\sim \\text{Beta}(\\alpha, \\beta) and k \\mid \\theta \\sim \\text{Binomial}(n, \\theta), then \n\\theta \\mid k \\sim \\text{Beta}(\\alpha + k, \\beta + n - k).\n\nInterpretation: the Beta(\\alpha, \\beta) prior is equivalent to “\\alpha - 1 prior pseudo-heads and \\beta - 1 pseudo-tails”. The data adds k real heads and n - k real tails. The posterior counts are the sum.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "2 · Conjugate priors"
+    ]
+  },
+  {
+    "objectID": "lectures/02-conjugacy.html#the-normalnormal-update-univariate-known-sigma2",
+    "href": "lectures/02-conjugacy.html#the-normalnormal-update-univariate-known-sigma2",
+    "title": "2 · Conjugate priors",
+    "section": "The Normal–Normal update (univariate, known \\sigma^2)",
+    "text": "The Normal–Normal update (univariate, known \\sigma^2)\nIf \\mu \\sim \\mathcal{N}(\\mu_0, \\tau_0^2) and y_1, \\ldots, y_n \\mid \\mu \\stackrel{\\text{iid}}{\\sim} \\mathcal{N}(\\mu, \\sigma^2) with \\sigma^2 known, then \n\\mu \\mid y_1, \\ldots, y_n \\sim \\mathcal{N}(\\mu_1, \\tau_1^2),\n where \n\\tau_1^{-2} = \\tau_0^{-2} + n \\sigma^{-2}, \\qquad \\mu_1 = \\tau_1^2 \\big( \\tau_0^{-2} \\mu_0 + n \\sigma^{-2} \\bar{y} \\big).\n\nTwo things to notice:\n\nPrecisions add: posterior precision \\tau_1^{-2} = prior precision + data precision (n/\\sigma^2). “Information combines additively in precision.”\nPosterior mean is a precision-weighted average of the prior mean \\mu_0 and the sample mean \\bar{y}. More data (large n) shrinks the posterior toward \\bar{y}; a very informative prior (small \\tau_0^2) keeps it near \\mu_0.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "2 · Conjugate priors"
+    ]
+  },
+  {
+    "objectID": "lectures/02-conjugacy.html#the-limits-of-conjugacy",
+    "href": "lectures/02-conjugacy.html#the-limits-of-conjugacy",
+    "title": "2 · Conjugate priors",
+    "section": "The limits of conjugacy",
+    "text": "The limits of conjugacy\n\nOnly a handful of model families admit conjugate priors. The second you need a non-standard likelihood or a prior that encodes real domain knowledge (not a conjugate textbook distribution), the magic breaks.\nMultivariate extensions are notationally painful.\nConjugacy doesn’t scale to hierarchical models — covered in Lecture 4.\n\nIn practice: use conjugate pairs where they fit (coin flips, email open rates, simple A/B tests). Use MCMC or variational inference (Lecture 3) for everything else.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "2 · Conjugate priors"
+    ]
+  },
+  {
+    "objectID": "lectures/02-conjugacy.html#next",
+    "href": "lectures/02-conjugacy.html#next",
+    "title": "2 · Conjugate priors",
+    "section": "Next",
+    "text": "Next\n→ Lecture 3 · MCMC",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "2 · Conjugate priors"
+    ]
+  },
+  {
+    "objectID": "lectures/03-mcmc.html",
+    "href": "lectures/03-mcmc.html",
+    "title": "3 · MCMC — sampling the posterior when there’s no closed form",
+    "section": "",
+    "text": "For most interesting models, the posterior p(\\theta \\mid y) has no closed form. We can compute the unnormalised posterior p(y \\mid \\theta) p(\\theta) at any \\theta, but we can’t integrate it and we can’t sample from it directly.\nThe workaround: Markov Chain Monte Carlo. Build a Markov chain whose stationary distribution is the posterior. Run it long enough; the samples are approximately from p(\\theta \\mid y).",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "3 · MCMC — sampling the posterior when there's no closed form"
+    ]
+  },
+  {
+    "objectID": "lectures/03-mcmc.html#the-problem",
+    "href": "lectures/03-mcmc.html#the-problem",
+    "title": "3 · MCMC — sampling the posterior when there’s no closed form",
+    "section": "",
+    "text": "For most interesting models, the posterior p(\\theta \\mid y) has no closed form. We can compute the unnormalised posterior p(y \\mid \\theta) p(\\theta) at any \\theta, but we can’t integrate it and we can’t sample from it directly.\nThe workaround: Markov Chain Monte Carlo. Build a Markov chain whose stationary distribution is the posterior. Run it long enough; the samples are approximately from p(\\theta \\mid y).",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "3 · MCMC — sampling the posterior when there's no closed form"
+    ]
+  },
+  {
+    "objectID": "lectures/03-mcmc.html#metropolis-hastings-the-oldest-workhorse",
+    "href": "lectures/03-mcmc.html#metropolis-hastings-the-oldest-workhorse",
+    "title": "3 · MCMC — sampling the posterior when there’s no closed form",
+    "section": "Metropolis-Hastings (the oldest workhorse)",
+    "text": "Metropolis-Hastings (the oldest workhorse)\nStart at any \\theta_0. At each step:\n\nPropose \\theta^* \\sim q(\\cdot \\mid \\theta_{t-1}) from some proposal distribution.\nCompute \\alpha = \\min\\!\\left(1, \\frac{p(y \\mid \\theta^*) p(\\theta^*)}{p(y \\mid \\theta_{t-1}) p(\\theta_{t-1})} \\cdot \\frac{q(\\theta_{t-1} \\mid \\theta^*)}{q(\\theta^* \\mid \\theta_{t-1})}\\right).\nWith probability \\alpha, accept: \\theta_t = \\theta^*. Else reject: \\theta_t = \\theta_{t-1}.\n\nTheory: the chain converges to the posterior as long as the proposal q is reasonable. Practice: tuning is painful. The proposal step size that gives acceptance rates ~25% in low dimensions becomes catastrophically inefficient in high dimensions.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "3 · MCMC — sampling the posterior when there's no closed form"
+    ]
+  },
+  {
+    "objectID": "lectures/03-mcmc.html#gibbs-sampling",
+    "href": "lectures/03-mcmc.html#gibbs-sampling",
+    "title": "3 · MCMC — sampling the posterior when there’s no closed form",
+    "section": "Gibbs sampling",
+    "text": "Gibbs sampling\nIf you can sample from the full conditionals p(\\theta_i \\mid \\theta_{-i}, y) for each coordinate i, Gibbs sampling updates one coordinate at a time: \n\\theta_i^{(t)} \\sim p(\\theta_i \\mid \\theta_{-i}^{(t-1)}, y).\n\nWorks beautifully when the full conditionals are standard distributions (conjugate within the model). Fails when they aren’t — you end up inside a Metropolis step for each coordinate anyway.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "3 · MCMC — sampling the posterior when there's no closed form"
+    ]
+  },
+  {
+    "objectID": "lectures/03-mcmc.html#hamiltonian-monte-carlo-hmc",
+    "href": "lectures/03-mcmc.html#hamiltonian-monte-carlo-hmc",
+    "title": "3 · MCMC — sampling the posterior when there’s no closed form",
+    "section": "Hamiltonian Monte Carlo (HMC)",
+    "text": "Hamiltonian Monte Carlo (HMC)\nThe modern workhorse. Introduces a fictitious momentum variable p with p \\sim \\mathcal{N}(0, M). Treats (\\theta, p) as position and momentum of a particle moving in a potential U(\\theta) = -\\log p(\\theta \\mid y). Simulates the Hamiltonian dynamics for a short time, uses the final state as the proposal, accepts/rejects via Metropolis.\nWhy HMC works: the proposal is informed by the gradient \\nabla_\\theta \\log p(\\theta \\mid y), so it moves efficiently in high dimensions (where random-walk Metropolis dies).\nCaveats: need the gradient (automatic differentiation makes this painless), and need to tune the step size and trajectory length — which brings us to…",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "3 · MCMC — sampling the posterior when there's no closed form"
+    ]
+  },
+  {
+    "objectID": "lectures/03-mcmc.html#nuts-no-u-turn-sampler",
+    "href": "lectures/03-mcmc.html#nuts-no-u-turn-sampler",
+    "title": "3 · MCMC — sampling the posterior when there’s no closed form",
+    "section": "NUTS (No-U-Turn Sampler)",
+    "text": "NUTS (No-U-Turn Sampler)\nAutomatically tunes HMC’s trajectory length. Runs the simulation until the trajectory starts to turn back on itself, then stops. The modern default in Stan, PyMC, NumPyro.\nimport pymc as pm\n\nwith pm.Model() as model:\n    mu = pm.Normal(\"mu\", mu=0, sigma=10)\n    sigma = pm.HalfNormal(\"sigma\", sigma=5)\n    y = pm.Normal(\"y\", mu=mu, sigma=sigma, observed=observations)\n    trace = pm.sample(2000, tune=1000, chains=4, target_accept=0.95)\npm.sample uses NUTS by default. The call runs 4 chains in parallel for 2000 post-warmup samples each.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "3 · MCMC — sampling the posterior when there's no closed form"
+    ]
+  },
+  {
+    "objectID": "lectures/03-mcmc.html#variational-inference-the-alternative",
+    "href": "lectures/03-mcmc.html#variational-inference-the-alternative",
+    "title": "3 · MCMC — sampling the posterior when there’s no closed form",
+    "section": "Variational inference (the alternative)",
+    "text": "Variational inference (the alternative)\nInstead of sampling, approximate the posterior with a tractable family (e.g., a product of normals) and minimise KL divergence. Converges much faster than MCMC but gives a biased approximation — the variational posterior is typically narrower than the true posterior.\nUse VI when:\n\nYou need speed over accuracy.\nThe posterior has many local modes (VI sticks near one; MCMC can hop).\nYou’re doing Bayesian deep learning (VI scales to millions of parameters; MCMC doesn’t).\n\nwith model:\n    approx = pm.fit(n=20_000, method=\"advi\")\n    trace_vi = approx.sample(2000)",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "3 · MCMC — sampling the posterior when there's no closed form"
+    ]
+  },
+  {
+    "objectID": "lectures/03-mcmc.html#three-red-flags-when-running-mcmc",
+    "href": "lectures/03-mcmc.html#three-red-flags-when-running-mcmc",
+    "title": "3 · MCMC — sampling the posterior when there’s no closed form",
+    "section": "Three red flags when running MCMC",
+    "text": "Three red flags when running MCMC\nSee Lecture 5 for diagnostics, but briefly: slow mixing, high autocorrelation, or R-hat &gt; 1.01 means something is wrong — reparametrise, tighten priors, or reconsider the model.",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "3 · MCMC — sampling the posterior when there's no closed form"
+    ]
+  },
+  {
+    "objectID": "lectures/03-mcmc.html#next",
+    "href": "lectures/03-mcmc.html#next",
+    "title": "3 · MCMC — sampling the posterior when there’s no closed form",
+    "section": "Next",
+    "text": "Next\n→ Lecture 4 · Hierarchical models",
+    "crumbs": [
+      "Overview",
+      "Lectures",
+      "3 · MCMC — sampling the posterior when there's no closed form"
+    ]
+  },
+  {
     "objectID": "lectures/01-the-bayesian-setup.html",
     "href": "lectures/01-the-bayesian-setup.html",
     "title": "1 · The Bayesian setup",
@@ -322,469 +759,6 @@
     ]
   },
   {
-    "objectID": "about.html",
-    "href": "about.html",
-    "title": "About this course",
-    "section": "",
-    "text": "A graduate / professional course on Bayesian Statistics, delivered open-access by AIRINA Labs.",
-    "crumbs": [
-      "Overview",
-      "About"
-    ]
-  },
-  {
-    "objectID": "about.html#scope-and-audience",
-    "href": "about.html#scope-and-audience",
-    "title": "About this course",
-    "section": "",
-    "text": "A graduate / professional course on Bayesian Statistics, delivered open-access by AIRINA Labs.",
-    "crumbs": [
-      "Overview",
-      "About"
-    ]
-  },
-  {
-    "objectID": "about.html#prerequisites",
-    "href": "about.html#prerequisites",
-    "title": "About this course",
-    "section": "Prerequisites",
-    "text": "Prerequisites\n\n\n\nTopic\nLevel needed\n\n\n\n\nProbability\nJoint, conditional, marginal; standard distributions\n\n\nStatistics (classical)\nLikelihood, MLE, hypothesis testing\n\n\nLinear algebra\nMatrices, systems Ax=b\n\n\nCalculus\nIntegration (don’t need to compute them — PyMC does)\n\n\nPython\nNumPy + matplotlib fluent",
-    "crumbs": [
-      "Overview",
-      "About"
-    ]
-  },
-  {
-    "objectID": "about.html#software",
-    "href": "about.html#software",
-    "title": "About this course",
-    "section": "Software",
-    "text": "Software\npip install pymc arviz matplotlib numpy pandas\nPyMC is pure-Python on JAX or PyTensor backends. No Stan toolchain required.",
-    "crumbs": [
-      "Overview",
-      "About"
-    ]
-  },
-  {
-    "objectID": "about.html#why-pymc",
-    "href": "about.html#why-pymc",
-    "title": "About this course",
-    "section": "Why PyMC",
-    "text": "Why PyMC\nWe use PyMC (not Stan or NumPyro) because:\n\nPythonic. Model definitions look like standard Python. No separate language.\nBacked by ArviZ. Diagnostics, posterior plots, model comparison are one-liners.\nModern samplers. NUTS + HMC; variational inference where speed matters.\n\nStan is a defensible alternative (more mature, better papers); NumPyro is defensible for JAX-first pipelines. Pick PyMC when you want the fastest path from problem description to fitted model.",
-    "crumbs": [
-      "Overview",
-      "About"
-    ]
-  },
-  {
-    "objectID": "about.html#licence",
-    "href": "about.html#licence",
-    "title": "About this course",
-    "section": "Licence",
-    "text": "Licence\n\nContent: CC BY 4.0\nCode: MIT",
-    "crumbs": [
-      "Overview",
-      "About"
-    ]
-  },
-  {
-    "objectID": "about.html#citation",
-    "href": "about.html#citation",
-    "title": "About this course",
-    "section": "Citation",
-    "text": "Citation\n@misc{airina2026bayes,\n  title        = {Bayesian Statistics},\n  author       = {{AIRINA Labs}},\n  year         = {2026},\n  howpublished = {\\url{https://airina-labs.github.io/bayesian-statistics/}}\n}",
-    "crumbs": [
-      "Overview",
-      "About"
-    ]
-  },
-  {
-    "objectID": "about.html#related",
-    "href": "about.html#related",
-    "title": "About this course",
-    "section": "Related",
-    "text": "Related\n\nSister sites: ML · DL · NLP · RL · MLOps · TDA · Linear Algebra with Julia · Numerical Analysis with Python\nBayesian Statistics PDF notes (FR + EN)",
-    "crumbs": [
-      "Overview",
-      "About"
-    ]
-  },
-  {
-    "objectID": "labs/01-bayesian-linear-regression.html",
-    "href": "labs/01-bayesian-linear-regression.html",
-    "title": "Lab 1 · Bayesian linear regression",
-    "section": "",
-    "text": "Fit a Bayesian linear regression end to end:\n\nGenerate synthetic data from a known model.\nPrior predictive check: are the priors reasonable?\nSample the posterior with NUTS.\nMCMC diagnostics: R-hat, ESS, divergences.\nPosterior predictive check: does the model regenerate plausible data?\nCompare to OLS to see what Bayesian uncertainty adds.\n\nRuns in ~20 seconds on CPU.",
-    "crumbs": [
-      "Overview",
-      "Labs",
-      "Lab 1 · Bayesian linear regression"
-    ]
-  },
-  {
-    "objectID": "labs/01-bayesian-linear-regression.html#goal",
-    "href": "labs/01-bayesian-linear-regression.html#goal",
-    "title": "Lab 1 · Bayesian linear regression",
-    "section": "",
-    "text": "Fit a Bayesian linear regression end to end:\n\nGenerate synthetic data from a known model.\nPrior predictive check: are the priors reasonable?\nSample the posterior with NUTS.\nMCMC diagnostics: R-hat, ESS, divergences.\nPosterior predictive check: does the model regenerate plausible data?\nCompare to OLS to see what Bayesian uncertainty adds.\n\nRuns in ~20 seconds on CPU.",
-    "crumbs": [
-      "Overview",
-      "Labs",
-      "Lab 1 · Bayesian linear regression"
-    ]
-  },
-  {
-    "objectID": "labs/01-bayesian-linear-regression.html#setup",
-    "href": "labs/01-bayesian-linear-regression.html#setup",
-    "title": "Lab 1 · Bayesian linear regression",
-    "section": "1. Setup",
-    "text": "1. Setup\nimport numpy as np\nimport matplotlib.pyplot as plt\nimport pymc as pm\nimport arviz as az\n\nrng = np.random.default_rng(42)",
-    "crumbs": [
-      "Overview",
-      "Labs",
-      "Lab 1 · Bayesian linear regression"
-    ]
-  },
-  {
-    "objectID": "labs/01-bayesian-linear-regression.html#synthetic-data",
-    "href": "labs/01-bayesian-linear-regression.html#synthetic-data",
-    "title": "Lab 1 · Bayesian linear regression",
-    "section": "2. Synthetic data",
-    "text": "2. Synthetic data\nGenerate 50 observations from y = \\alpha + \\beta x + \\varepsilon with \\alpha = 1, \\beta = 2.5, \\sigma = 0.6:\nn = 50\nalpha_true, beta_true, sigma_true = 1.0, 2.5, 0.6\nx = rng.uniform(0, 5, size=n)\ny = alpha_true + beta_true * x + sigma_true * rng.standard_normal(n)\n\nplt.scatter(x, y, s=20); plt.xlabel(\"x\"); plt.ylabel(\"y\")",
-    "crumbs": [
-      "Overview",
-      "Labs",
-      "Lab 1 · Bayesian linear regression"
-    ]
-  },
-  {
-    "objectID": "labs/01-bayesian-linear-regression.html#the-model",
-    "href": "labs/01-bayesian-linear-regression.html#the-model",
-    "title": "Lab 1 · Bayesian linear regression",
-    "section": "3. The model",
-    "text": "3. The model\nwith pm.Model() as linreg:\n    # Weakly informative priors\n    alpha = pm.Normal(\"alpha\", mu=0, sigma=10)\n    beta  = pm.Normal(\"beta\",  mu=0, sigma=5)\n    sigma = pm.HalfNormal(\"sigma\", sigma=5)\n\n    mu = alpha + beta * x\n    y_obs = pm.Normal(\"y_obs\", mu=mu, sigma=sigma, observed=y)\nThree prior choices worth explaining:\n\nalpha ~ Normal(0, 10): intercept is on the order of single-digit units; 10 is already wide.\nbeta ~ Normal(0, 5): slope is similarly scaled.\nsigma ~ HalfNormal(5): noise is non-negative; HalfNormal truncates at 0.",
-    "crumbs": [
-      "Overview",
-      "Labs",
-      "Lab 1 · Bayesian linear regression"
-    ]
-  },
-  {
-    "objectID": "labs/01-bayesian-linear-regression.html#prior-predictive-check",
-    "href": "labs/01-bayesian-linear-regression.html#prior-predictive-check",
-    "title": "Lab 1 · Bayesian linear regression",
-    "section": "4. Prior predictive check",
-    "text": "4. Prior predictive check\nBefore fitting, confirm the priors generate plausible datasets:\nwith linreg:\n    prior_pred = pm.sample_prior_predictive(samples=200, random_seed=42)\n\nfig, ax = plt.subplots(figsize=(7, 4))\nfor i in range(50):\n    ax.plot(x, prior_pred.prior_predictive.y_obs[0, i, :].values.T,\n            \"o\", alpha=0.08, color=\"gray\")\nax.plot(x, y, \"o\", color=\"orange\", label=\"observed\")\nax.set_xlabel(\"x\"); ax.set_ylabel(\"y\"); ax.legend()\nax.set_title(\"Prior predictive samples (gray) vs observed data (orange)\")\nYou want: the observed data falls inside the cloud of prior-predictive samples but isn’t dwarfed by them. If the gray cloud spans y \\in [-500, 500] and the data is in [0, 15], your priors are too wide — the model has no prior constraint.",
-    "crumbs": [
-      "Overview",
-      "Labs",
-      "Lab 1 · Bayesian linear regression"
-    ]
-  },
-  {
-    "objectID": "labs/01-bayesian-linear-regression.html#sample-the-posterior",
-    "href": "labs/01-bayesian-linear-regression.html#sample-the-posterior",
-    "title": "Lab 1 · Bayesian linear regression",
-    "section": "5. Sample the posterior",
-    "text": "5. Sample the posterior\nwith linreg:\n    trace = pm.sample(2000, tune=1000, chains=4, random_seed=42,\n                      target_accept=0.9, progressbar=False)\nNUTS runs 4 chains in parallel. tune=1000 is warmup (not kept); draws=2000 is kept.",
-    "crumbs": [
-      "Overview",
-      "Labs",
-      "Lab 1 · Bayesian linear regression"
-    ]
-  },
-  {
-    "objectID": "labs/01-bayesian-linear-regression.html#diagnostics",
-    "href": "labs/01-bayesian-linear-regression.html#diagnostics",
-    "title": "Lab 1 · Bayesian linear regression",
-    "section": "6. Diagnostics",
-    "text": "6. Diagnostics\nprint(az.summary(trace, var_names=[\"alpha\", \"beta\", \"sigma\"],\n                 kind=\"diagnostics\"))\nWhat to check:\n\nr_hat for every parameter should be 1.00 (or at most 1.01).\ness_bulk and ess_tail should be well into the thousands on a model this simple.\nNo divergent transitions reported.\n\naz.plot_trace(trace, var_names=[\"alpha\", \"beta\", \"sigma\"])\nVisually: chains should overlap, no drifts, no stuck regions.",
-    "crumbs": [
-      "Overview",
-      "Labs",
-      "Lab 1 · Bayesian linear regression"
-    ]
-  },
-  {
-    "objectID": "labs/01-bayesian-linear-regression.html#posterior-summary",
-    "href": "labs/01-bayesian-linear-regression.html#posterior-summary",
-    "title": "Lab 1 · Bayesian linear regression",
-    "section": "7. Posterior summary",
-    "text": "7. Posterior summary\nprint(az.summary(trace, var_names=[\"alpha\", \"beta\", \"sigma\"]))\nYou should see:\n\nalpha mean ≈ 1.0, 94% HDI containing 1.0\nbeta mean ≈ 2.5, 94% HDI containing 2.5\nsigma mean ≈ 0.6\n\nThe HDIs (highest-density intervals) are the Bayesian equivalent of confidence intervals — and they have the straightforward interpretation (“95% posterior probability that the parameter is in this range”).",
-    "crumbs": [
-      "Overview",
-      "Labs",
-      "Lab 1 · Bayesian linear regression"
-    ]
-  },
-  {
-    "objectID": "labs/01-bayesian-linear-regression.html#compare-to-ols",
-    "href": "labs/01-bayesian-linear-regression.html#compare-to-ols",
-    "title": "Lab 1 · Bayesian linear regression",
-    "section": "8. Compare to OLS",
-    "text": "8. Compare to OLS\n# Quick frequentist baseline\nfrom sklearn.linear_model import LinearRegression\nols = LinearRegression().fit(x.reshape(-1, 1), y)\nprint(f\"OLS α = {ols.intercept_:.3f}, β = {ols.coef_[0]:.3f}\")\nOLS point estimates should match the posterior means closely. What Bayesian adds:\n\nUncertainty on every parameter, not just a p-value.\nJoint distribution over (\\alpha, \\beta, \\sigma) — correlations between parameters are explicit.\nPosterior predictive — a distribution over \\hat{y}(x_\\text{new}) that includes both parameter uncertainty and observation noise.",
-    "crumbs": [
-      "Overview",
-      "Labs",
-      "Lab 1 · Bayesian linear regression"
-    ]
-  },
-  {
-    "objectID": "labs/01-bayesian-linear-regression.html#posterior-predictive-check",
-    "href": "labs/01-bayesian-linear-regression.html#posterior-predictive-check",
-    "title": "Lab 1 · Bayesian linear regression",
-    "section": "9. Posterior predictive check",
-    "text": "9. Posterior predictive check\nwith linreg:\n    ppc = pm.sample_posterior_predictive(trace, random_seed=42, progressbar=False)\n\naz.plot_ppc(ppc, num_pp_samples=100)\nThe density of simulated-data traces should overlap the observed-data density. If not, the model’s likelihood is wrong — try Student-t for outliers, or examine what’s being missed.",
-    "crumbs": [
-      "Overview",
-      "Labs",
-      "Lab 1 · Bayesian linear regression"
-    ]
-  },
-  {
-    "objectID": "labs/01-bayesian-linear-regression.html#plot-the-posterior-mean-line-uncertainty-band",
-    "href": "labs/01-bayesian-linear-regression.html#plot-the-posterior-mean-line-uncertainty-band",
-    "title": "Lab 1 · Bayesian linear regression",
-    "section": "10. Plot the posterior mean line + uncertainty band",
-    "text": "10. Plot the posterior mean line + uncertainty band\n# Posterior samples of the regression line\nx_plot = np.linspace(0, 5, 100)\nalpha_samples = trace.posterior[\"alpha\"].values.flatten()\nbeta_samples  = trace.posterior[\"beta\"].values.flatten()\nlines = alpha_samples[:, None] + beta_samples[:, None] * x_plot\n\nplt.scatter(x, y, s=20, alpha=0.5)\nplt.plot(x_plot, lines[::50].T, color=\"C0\", alpha=0.08)             # 100 posterior lines\nplt.plot(x_plot, lines.mean(0), color=\"C1\", lw=2, label=\"posterior mean\")\nplt.xlabel(\"x\"); plt.ylabel(\"y\"); plt.legend()\nThe fan of light-blue lines is the uncertainty. Not a standard error on a slope; the actual distribution of plausible regression lines given the data.",
-    "crumbs": [
-      "Overview",
-      "Labs",
-      "Lab 1 · Bayesian linear regression"
-    ]
-  },
-  {
-    "objectID": "labs/01-bayesian-linear-regression.html#try-this",
-    "href": "labs/01-bayesian-linear-regression.html#try-this",
-    "title": "Lab 1 · Bayesian linear regression",
-    "section": "Try this",
-    "text": "Try this\n\nChange sigma = pm.HalfNormal(\"sigma\", sigma=100). Re-run. Does the posterior change?\nSet n = 5 (tiny data). Compare posterior credible intervals to OLS confidence intervals.\nSwap Normal likelihood for pm.StudentT(\"y_obs\", nu=4, mu=mu, sigma=sigma, observed=y) (robust regression). Add 3 outliers to y. Which model handles them better?\nAdd a beta2 for x**2 term (polynomial regression). Compare az.compare({\"linear\": trace, \"quadratic\": trace2}).",
-    "crumbs": [
-      "Overview",
-      "Labs",
-      "Lab 1 · Bayesian linear regression"
-    ]
-  },
-  {
-    "objectID": "labs/01-bayesian-linear-regression.html#next-lab-coming-soon",
-    "href": "labs/01-bayesian-linear-regression.html#next-lab-coming-soon",
-    "title": "Lab 1 · Bayesian linear regression",
-    "section": "Next lab (coming soon)",
-    "text": "Next lab (coming soon)\nHierarchical model on the classical 8-schools dataset, with non-centred parametrisation.",
-    "crumbs": [
-      "Overview",
-      "Labs",
-      "Lab 1 · Bayesian linear regression"
-    ]
-  },
-  {
-    "objectID": "resources.html",
-    "href": "resources.html",
-    "title": "Resources",
-    "section": "",
-    "text": "Gelman, Carlin, Stern, Dunson, Vehtari, Rubin, Bayesian Data Analysis (3rd ed., 2013). The reference. Free PDF: http://www.stat.columbia.edu/~gelman/book/.\nMcElreath, Statistical Rethinking (2nd ed., 2020). The most accessible modern text. Companion lectures: https://www.youtube.com/@rmcelreath.\nKruschke, Doing Bayesian Data Analysis (2nd ed., 2014). Puppy-forward, friendly, thorough.\nLambert, A Student’s Guide to Bayesian Statistics (2018). Shorter and more approachable.",
-    "crumbs": [
-      "Overview",
-      "Resources"
-    ]
-  },
-  {
-    "objectID": "resources.html#canonical-textbooks",
-    "href": "resources.html#canonical-textbooks",
-    "title": "Resources",
-    "section": "",
-    "text": "Gelman, Carlin, Stern, Dunson, Vehtari, Rubin, Bayesian Data Analysis (3rd ed., 2013). The reference. Free PDF: http://www.stat.columbia.edu/~gelman/book/.\nMcElreath, Statistical Rethinking (2nd ed., 2020). The most accessible modern text. Companion lectures: https://www.youtube.com/@rmcelreath.\nKruschke, Doing Bayesian Data Analysis (2nd ed., 2014). Puppy-forward, friendly, thorough.\nLambert, A Student’s Guide to Bayesian Statistics (2018). Shorter and more approachable.",
-    "crumbs": [
-      "Overview",
-      "Resources"
-    ]
-  },
-  {
-    "objectID": "resources.html#modern-references",
-    "href": "resources.html#modern-references",
-    "title": "Resources",
-    "section": "Modern references",
-    "text": "Modern references\n\nBetancourt (2017), A Conceptual Introduction to Hamiltonian Monte Carlo. https://arxiv.org/abs/1701.02434 — the clearest explanation of why HMC works.\nVehtari et al. (2017), Practical Bayesian model evaluation using leave-one-out cross-validation and WAIC. LOO-CV paper.\nBayesian Workflow (Gelman, Vehtari, Simpson, et al. 2020). https://arxiv.org/abs/2011.01808 — the honest playbook.",
-    "crumbs": [
-      "Overview",
-      "Resources"
-    ]
-  },
-  {
-    "objectID": "resources.html#ppl-ecosystem",
-    "href": "resources.html#ppl-ecosystem",
-    "title": "Resources",
-    "section": "PPL ecosystem",
-    "text": "PPL ecosystem\n\n\n\n\n\n\n\n\nPackage\nBackend\nBest for\n\n\n\n\nPyMC\nPyTensor / JAX\nPythonic model definition, batteries included\n\n\nStan (rstan, pystan, cmdstan)\nC++ compiler\nResearch, maximum sampling efficiency\n\n\nNumPyro\nJAX\nJAX-native pipelines, fast NUTS on GPU\n\n\nPyro\nPyTorch\nDeep probabilistic programming, variational inference\n\n\nEdward2 (TFP)\nTensorFlow\nGoogle ecosystem\n\n\nTuring.jl\nJulia\nJulia ecosystem, flexible modelling\n\n\n\nThe modern starter stack: PyMC + ArviZ for everything until you hit a limit.",
-    "crumbs": [
-      "Overview",
-      "Resources"
-    ]
-  },
-  {
-    "objectID": "resources.html#diagnostics-visualisation",
-    "href": "resources.html#diagnostics-visualisation",
-    "title": "Resources",
-    "section": "Diagnostics / visualisation",
-    "text": "Diagnostics / visualisation\n\nArviZ: https://python.arviz.org/ — diagnostics, plots, LOO-CV. The companion to any PPL.\nTrace, rank, pair, forest plots — standard idioms. See ArviZ gallery.",
-    "crumbs": [
-      "Overview",
-      "Resources"
-    ]
-  },
-  {
-    "objectID": "resources.html#related-airina-courses",
-    "href": "resources.html#related-airina-courses",
-    "title": "Resources",
-    "section": "Related AIRINA courses",
-    "text": "Related AIRINA courses\n\nMachine Learning — frequentist baselines\nDeep Learning — variational inference is Bayesian deep learning\nNumerical Analysis with Python — Monte Carlo integration\nTDA — persistent-homology confidence bands are usually Bayesian bootstraps",
-    "crumbs": [
-      "Overview",
-      "Resources"
-    ]
-  },
-  {
-    "objectID": "resources.html#suggested-exercise-sequence",
-    "href": "resources.html#suggested-exercise-sequence",
-    "title": "Resources",
-    "section": "Suggested exercise sequence",
-    "text": "Suggested exercise sequence\n\nReproduce Lab 1 on a real dataset (Boston housing or your own). Add posterior-predictive checks and interpret.\nImplement Lecture 2’s Beta-Binomial update by hand on A/B test data. Compare to a frequentist two-sample test.\nBuild an 8-schools-style hierarchical model on a real dataset you have — any grouped data works. Compare pooled vs separate vs hierarchical fits.\nReplace the Normal likelihood in Lab 1 with Student-t. Add outliers. Compare robustness.\nTry the same model in NumPyro — same math, different code, 10× faster on GPU.",
-    "crumbs": [
-      "Overview",
-      "Resources"
-    ]
-  },
-  {
-    "objectID": "exercises.html",
-    "href": "exercises.html",
-    "title": "Exercises",
-    "section": "",
-    "text": "The exercises are graded easy / medium / hard and tagged by lecture. Solutions sit behind an expandable Show solution fold — try to write yours down first. Items marked open have no single correct answer; a satisfactory response is graded on the quality of the argument, not a numeric match.",
-    "crumbs": [
-      "Overview",
-      "Exercises"
-    ]
-  },
-  {
-    "objectID": "exercises.html#the-bank",
-    "href": "exercises.html#the-bank",
-    "title": "Exercises",
-    "section": "The bank",
-    "text": "The bank\n\nExercise 01 · Lecture 1 — The Bayesian setup · easy · formula\nWrite Bayes’ theorem for parameters \\theta given data y, labeling the four terms. In what sense are the prior and likelihood “equal partners”?\n\n\nShow solution\n\n\n\\underbrace{p(\\theta | y)}_{\\text{posterior}} = \\frac{\\underbrace{p(y | \\theta)}_{\\text{likelihood}} \\cdot \\underbrace{p(\\theta)}_{\\text{prior}}}{\\underbrace{p(y)}_{\\text{evidence}}}.\n\nThe posterior is proportional to likelihood × prior; the evidence p(y) = \\int p(y|\\theta) p(\\theta) d\\theta is a normalising constant (independent of \\theta) that makes the posterior integrate to 1.\nEqual partners. On a log scale, \\log p(\\theta|y) = \\log p(y|\\theta) + \\log p(\\theta) - \\log p(y). The posterior log-density is the sum of two independently-specifiable pieces. The prior contributes information before the data; the likelihood contributes information from the data. Neither is “correction” or “regularisation” of the other — both are first-class model components.\nCaveat. In the limit of large data, the likelihood dominates (posterior concentrates near MLE regardless of prior shape, as long as the prior gives nonzero mass to the true parameter). In small-data regimes, the prior matters a lot and must be defensible.\n\n\n\nExercise 02 · Lecture 1 — The Bayesian setup · medium · reasoning\nName two situations where a Bayesian analysis is clearly preferred over frequentist inference, and one where it is clearly worse.\n\n\nShow solution\n\nBayesian wins: 1. Small sample with informative priors. A new drug trial with n = 30 patients. Frequentist CIs are wide; a weakly-informative prior (based on related drugs’ outcomes) yields a credible interval that is narrower and more defensible. The prior is explicit and inspectable, unlike the implicit assumptions of the frequentist analysis. 2. Decision theory with cost / loss functions. When you need the full posterior to compute expected loss under a decision, the Bayesian posterior gives it directly. Frequentist inference gives a point estimate + CI but not a probability distribution over parameters, so expected-loss decisions need additional structure.\nFrequentist wins: 1. Tightly-regulated contexts with no agreed-upon prior. FDA approval for an entirely new treatment class: no prior is non-controversial, so the most-defensible analysis uses the frequentist framework where only sampling distributions matter. Any Bayesian analysis invites arguments about prior choice.\nCaveat. The “Bayes vs frequentist” dichotomy is often less sharp than it looks — hierarchical Bayes recovers shrinkage estimators that frequentist can derive, and many “frequentist” results use implicit priors. The real question is often which assumptions am I making, and are they defensible? — the framework is secondary.\n\n\n\nExercise 03 · Lecture 2 — Conjugacy · medium · calculation\nDerive the posterior for the Beta-Binomial model: prior \\theta \\sim \\text{Beta}(\\alpha, \\beta), data y \\sim \\text{Binomial}(n, \\theta) with y successes observed.\n\n\nShow solution\n\nPrior: \np(\\theta) \\propto \\theta^{\\alpha - 1} (1 - \\theta)^{\\beta - 1}.\n\nLikelihood (as a function of \\theta; drop the constants that don’t involve \\theta): \np(y | \\theta) \\propto \\theta^y (1 - \\theta)^{n - y}.\n\nPosterior: \np(\\theta | y) \\propto p(y | \\theta) \\cdot p(\\theta) \\propto \\theta^{\\alpha + y - 1} (1 - \\theta)^{\\beta + n - y - 1}.\n\nRecognise this as the kernel of a \\text{Beta}(\\alpha + y, \\beta + n - y) distribution. So \n\\boxed{\\theta | y \\sim \\text{Beta}(\\alpha + y, \\beta + n - y).}\n\nInterpretation. Starting from \\text{Beta}(\\alpha, \\beta) with “pseudo-counts” (\\alpha, \\beta): update \\alpha \\mapsto \\alpha + y (prior successes + observed successes) and \\beta \\mapsto \\beta + n - y (prior failures + observed failures). The Beta prior is the conjugate prior for Binomial — the posterior is in the same family, closed-form, no integration needed.\nPosterior mean. \\mathbb{E}[\\theta | y] = (\\alpha + y) / (\\alpha + \\beta + n). A weighted average of the prior mean \\alpha/(\\alpha + \\beta) and the MLE y/n, with weights (\\alpha + \\beta) and n respectively. More data → more weight on MLE.\n\n\n\nExercise 04 · Lecture 2 — Conjugacy · medium · calculation\nFor a normal likelihood with known variance \\sigma^2 and a normal prior \\mu \\sim \\mathcal{N}(\\mu_0, \\tau_0^2), derive the posterior for \\mu given a single observation y.\n\n\nShow solution\n\nPrior: \np(\\mu) \\propto \\exp\\!\\left(-\\frac{(\\mu - \\mu_0)^2}{2\\tau_0^2}\\right).\n\nLikelihood: \np(y | \\mu) \\propto \\exp\\!\\left(-\\frac{(y - \\mu)^2}{2\\sigma^2}\\right).\n\nMultiply and complete the square in \\mu: \np(\\mu | y) \\propto \\exp\\!\\left( -\\frac{1}{2}\\left[ \\frac{(\\mu - \\mu_0)^2}{\\tau_0^2} + \\frac{(\\mu - y)^2}{\\sigma^2} \\right] \\right).\n\nThe quadratic in \\mu is \n\\mu^2 \\left(\\frac{1}{\\tau_0^2} + \\frac{1}{\\sigma^2}\\right) - 2\\mu \\left(\\frac{\\mu_0}{\\tau_0^2} + \\frac{y}{\\sigma^2}\\right) + \\text{const}.\n\nCompleting the square gives a Gaussian in \\mu with: \n\\tau_1^2 = \\left(\\frac{1}{\\tau_0^2} + \\frac{1}{\\sigma^2}\\right)^{-1}, \\qquad \\mu_1 = \\tau_1^2 \\left(\\frac{\\mu_0}{\\tau_0^2} + \\frac{y}{\\sigma^2}\\right).\n\nSo \n\\boxed{\\mu | y \\sim \\mathcal{N}(\\mu_1, \\tau_1^2).}\n\nInterpretation. Posterior precision = prior precision + data precision. \\mu_1 is a precision-weighted average of prior mean and observed y. With n observations instead of one, replace y with \\bar y and \\sigma^2 with \\sigma^2/n. The normal–normal update is the canonical example of how precisions add in Bayesian conjugate updates.\n\n\n\nExercise 05 · Lecture 3 — MCMC · medium · algorithm\nDescribe the Metropolis-Hastings algorithm in four steps. What does “detailed balance” guarantee?\n\n\nShow solution\n\nSetup. Target distribution \\pi(\\theta) known up to a constant. Proposal distribution q(\\theta' | \\theta) (easy to sample from).\nThe algorithm. Initialise \\theta_0. For t = 1, 2, \\ldots: 1. Sample proposal \\theta' \\sim q(\\theta' | \\theta_{t-1}). 2. Compute acceptance ratio \nA(\\theta', \\theta_{t-1}) = \\min\\!\\left(1, \\frac{\\pi(\\theta') \\cdot q(\\theta_{t-1} | \\theta')}{\\pi(\\theta_{t-1}) \\cdot q(\\theta' | \\theta_{t-1})}\\right).\n 3. Draw u \\sim \\text{Uniform}(0, 1). If u &lt; A, set \\theta_t = \\theta' (accept); else \\theta_t = \\theta_{t-1} (reject, stay). 4. Repeat.\nDetailed balance. The construction ensures that \\pi(\\theta) p(\\theta \\to \\theta') = \\pi(\\theta') p(\\theta' \\to \\theta) for all pairs, where p(\\theta \\to \\theta') is the actual transition probability (proposal × accept). Detailed balance guarantees \\pi is the stationary distribution of the Markov chain, so samples from the chain (after burn-in) are from \\pi.\nWhy the acceptance ratio has that specific form. Just enough to balance any asymmetry in the proposal: if q is symmetric (q(\\theta'|\\theta) = q(\\theta|\\theta')), the ratio simplifies to \\min(1, \\pi(\\theta')/\\pi(\\theta)) — the original Metropolis form. The generalisation to asymmetric q is what makes the method practically useful (adaptive proposals, HMC).\n\n\n\nExercise 06 · Lecture 3 — MCMC · hard · when\nWhen does Gibbs sampling apply, and why is it attractive when it does?\n\n\nShow solution\n\nWhen Gibbs applies. When you can sample from every full conditional p(\\theta_j | \\theta_{-j}, y) exactly — i.e., for each coordinate, the distribution of \\theta_j given all other coordinates and the data is a known tractable distribution.\nWhy attractive. 1. No tuning. Metropolis-Hastings requires choosing proposal variance; Gibbs has no free parameter — just sample from each conditional in turn. 2. 100% acceptance. Every proposed update is from the exact conditional, so every step moves (no wasted rejections). 3. Natural for hierarchical models. Models with layers of latent variables (e.g., LDA, hierarchical Bayes) often have conjugate conditionals at every layer; Gibbs is the most-natural inference algorithm.\nWhen Gibbs doesn’t apply. If any full conditional is intractable, you cannot do pure Gibbs. Options: - Metropolis-within-Gibbs: use an MH step for the hard coordinate while using exact conditionals for the rest. - Augmentation: introduce auxiliary variables to make all conditionals tractable (e.g., Pólya-Gamma for logistic regression). - Switch to HMC / NUTS: more robust for complex geometries; implemented in PyMC, Stan, NumPyro.\nCaveat. Gibbs mixes slowly when parameters are strongly correlated (the conditional updates become tiny moves in the directions of correlation). HMC / NUTS scale better in high dimensions precisely because they exploit gradient information to avoid this. For problems with \\dim(\\theta) &gt; 10 and non-trivial correlations, prefer HMC.\n\n\n\nExercise 07 · Lecture 4 — Hierarchical · medium · model\nA pharmacology study measures drug effect in 20 hospitals, with n_j patients per hospital. Explain the three modeling choices (no pooling / complete pooling / partial pooling) and when each is right.\n\n\nShow solution\n\nLet \\mu_j be the mean drug effect at hospital j, estimated from n_j patients.\n\nNo pooling (separate per hospital). Each \\mu_j estimated independently from hospital j’s data alone. Pros: no cross-contamination; each hospital’s estimate is “pure.” Cons: small-n_j hospitals have very noisy estimates; no information shared.\nComplete pooling (one mean for all). Treat all 20 hospitals as one dataset; estimate a single \\mu. Pros: large effective sample size. Cons: assumes hospitals are identical; ignores the real cross-hospital variation.\nPartial pooling / hierarchical. \\mu_j \\sim \\mathcal{N}(\\mu_0, \\tau^2), with \\mu_0, \\tau themselves hyperparameters (typically with weak priors). Each hospital’s estimate is pulled toward the global mean \\mu_0, with strength determined by \\tau relative to \\sigma^2/n_j. Small hospitals get pulled more; large hospitals less.\n\nWhen each is right. - No pooling: hospitals are qualitatively different and shouldn’t inform each other. - Complete pooling: hospitals are identical and sample is just split by site. - Partial pooling: hospitals differ but are exchangeable — the realistic middle-ground assumption for most multi-site studies.\nOperational benefit. Partial pooling yields better estimates for every hospital, not just a nice global summary. Small-n_j hospitals borrow strength from the group; large-n_j hospitals are left mostly alone. In the Rubin 1981 “8 schools” example, this literally rescued a dataset from spurious cross-school differences.\n\n\n\nExercise 08 · Lecture 4 — Hierarchical · medium · shrinkage\nIn a hierarchical Bayesian model, posterior estimates for individual units are shrunk toward the group mean. Explain intuitively what this shrinkage does and why it reduces total error.\n\n\nShow solution\n\nWhat shrinkage does. For unit j with few observations, its MLE \\bar y_j is noisy (high variance, could be far from the true \\mu_j). The hierarchical posterior interpolates between \\bar y_j and the global mean \\mu_0: the fewer observations, the more weight on \\mu_0. The posterior mean is \n\\hat \\mu_j \\approx \\lambda_j \\bar y_j + (1 - \\lambda_j) \\mu_0, \\quad \\lambda_j = \\frac{n_j / \\sigma^2}{n_j / \\sigma^2 + 1/\\tau^2}.\n\nWhy it reduces total error. Over the J units, the total MSE is \n\\sum_j \\mathbb{E}[(\\hat\\mu_j - \\mu_j)^2] = \\sum_j \\text{Bias}^2(\\hat\\mu_j) + \\sum_j \\text{Var}(\\hat\\mu_j).\n\nMLE \\bar y_j is unbiased but high-variance. Shrinkage introduces controlled bias (toward \\mu_0) in exchange for reduced variance. The James–Stein result (1961) proved: for any J \\ge 3 normal means, there exists a shrinkage estimator that dominates the MLE in total MSE — uniformly, for all true \\mu_1, \\ldots, \\mu_J. Hierarchical Bayes achieves this with an explicit model of the group structure.\nThe counter-intuitive bit. Even when units are genuinely different, pulling noisy estimates toward the group mean improves accuracy on average. The gain is largest when units are similar and when n_j is small; disappears when n_j is huge. “Trust the group when you don’t know the individual well” is the operational summary.\n\n\n\nExercise 09 · Lecture 5 — Diagnostics · easy · tools\nName three convergence diagnostics for MCMC samples and what each tells you.\n\n\nShow solution\n\n\n\\hat R (Gelman-Rubin statistic). Compares within-chain variance to between-chain variance. If multiple chains started from different initial points have converged to the same distribution, \\hat R \\approx 1. Rule of thumb: \\hat R &lt; 1.01 is good; \\hat R &gt; 1.1 is bad. Modern Stan/PyMC use rank-normalised \\hat R which is more robust to heavy tails.\nEffective Sample Size (ESS). The number of independent draws your correlated MCMC samples are equivalent to. For autocorrelated MCMC, N_{\\text{eff}} &lt; N_{\\text{draws}}. Rule of thumb: N_{\\text{eff}} \\ge 400 for stable inference on tail quantiles; much less for means. ESS per parameter — a tail quantile needs more samples than a central moment.\nTrace plots. Visual: the time series of \\theta^{(t)} for each chain. A good trace looks like “fat hairy caterpillars” of similar means across chains (mixed well). A bad trace shows chains stuck at different levels, slow trends, or drift — a sign of non-convergence.\n\nCombined practice. Run \\ge 4 chains, compute \\hat R and ESS per parameter, visually inspect trace plots for the slowest-mixing parameter. If any chain shows pathology, address it (reparameterisation, non-centered formulation, better priors) before accepting the posterior.\nModern tooling. ArviZ wraps all these diagnostics in Python; its az.summary() reports \\hat R, ESS-bulk, and ESS-tail per parameter. Stan, PyMC, and NumPyro all output these natively.\n\n\n\nExercise 10 · Lecture 5 — Diagnostics · medium · ppc\nWhat is a posterior predictive check? Describe the procedure and give one example of what it catches.\n\n\nShow solution\n\nProcedure. Given fitted posterior p(\\theta | y): 1. Sample M draws from the posterior: \\theta^{(1)}, \\ldots, \\theta^{(M)}. 2. For each \\theta^{(m)}, simulate a fresh dataset \\tilde y^{(m)} \\sim p(y | \\theta^{(m)}) of the same size as the observed. 3. Compute summary statistics (mean, variance, max, min, q_{95}, custom) of both the observed y and the replicated \\tilde y^{(m)}. 4. Visualise: histograms of each summary statistic from the replicates with a vertical line at the observed value.\nWhat a healthy PPC looks like. The observed statistic sits comfortably within the bulk of the replicated distribution. The model can generate data like the data you observed.\nWhat it catches. Model misspecification not visible in parameter posteriors. Example: - Fitting a Poisson GLM to count data; the posterior for \\lambda looks fine. PPC: the observed variance is much larger than the replicated variance — Poisson’s mean-variance equality assumption is violated. The data has over-dispersion; use negative binomial or Poisson-gamma mixture instead. Posterior on \\lambda was correct given the Poisson assumption; it just had nothing to say about the assumption being wrong.\nRule. Always do PPC after Bayesian fitting. Parameters can be “well-estimated” under a wrong model; PPC reveals the wrongness.\n\n\n\nExercise 11 · Lecture 5 — Diagnostics · hard · alternatives\nName three situations where MCMC is the wrong tool, and what to use instead.\n\n\nShow solution\n\n\nHigh-dimensional models with tractable gradients. For \\dim(\\theta) &gt; 10^3 (e.g., Bayesian neural networks, latent variable models), MCMC mixing becomes impractical. Alternative: Variational inference (VI). Approximate p(\\theta|y) by a simpler family q_\\phi(\\theta) (mean-field Gaussian, normalising flow) and optimise \\phi to minimise KL(q_\\phi \\| p). Fast, deterministic, scalable. Caveat: VI underestimates posterior variance (mode-seeking), so it’s biased for interval estimation.\nReal-time inference under strict latency. MCMC takes seconds to minutes per posterior; Kalman-filter-type recursive Bayes updates take microseconds. Alternative: For linear Gaussian: Kalman filter. For non-linear/non-Gaussian: extended Kalman, unscented Kalman, or particle filters (sequential Monte Carlo).\nPoint estimates sufficient; no distribution needed. If you only care about the posterior mode (MAP) or posterior mean, run optimisation to find them directly. Alternative: Laplace approximation (Taylor-expand log-posterior around MAP; Hessian gives the covariance). Cheap, works well in moderate dimensions, standard in Bayesian GLMs (INLA, rstanarm optimisation).\n\nFourth case. Massive data (millions of observations) with simple likelihood. MCMC gets O(n) cost per iteration; prohibitive. Alternative: stochastic VI (Hoffman et al. 2013), Hamiltonian Monte Carlo on subsampled data (SG-HMC with caveats), or just-skip-Bayes and use regularised MLE if the goal is prediction. Bayes is a modelling choice, not a mandate.\n\n\n\nExercise 12 · Lab 1 — Bayesian linear regression · easy · formulas\nFor Bayesian linear regression y = X\\beta + \\varepsilon with \\varepsilon \\sim \\mathcal{N}(0, \\sigma^2 I) and Gaussian prior \\beta \\sim \\mathcal{N}(0, \\tau^2 I) (known \\sigma, \\tau), write the posterior for \\beta.\n\n\nShow solution\n\nThe posterior is Gaussian by conjugacy: \n\\beta | y \\sim \\mathcal{N}(\\mu_\\beta, \\Sigma_\\beta),\n with \n\\Sigma_\\beta = \\left(\\frac{1}{\\sigma^2} X^\\top X + \\frac{1}{\\tau^2} I\\right)^{-1}, \\qquad \\mu_\\beta = \\frac{1}{\\sigma^2} \\Sigma_\\beta X^\\top y.\n\nInterpretation. - The posterior precision is the sum of data precision (X^\\top X / \\sigma^2) and prior precision (I/\\tau^2). - The posterior mean is a ridge-regression solution with regularisation \\lambda = \\sigma^2 / \\tau^2: \n\\mu_\\beta = (X^\\top X + \\lambda I)^{-1} X^\\top y.\n Ridge regression is the posterior mode / mean of this exact Bayesian setup.\nConnection to frequentist. A Gaussian prior on \\beta corresponds to \\ell_2 regularisation; a Laplace prior corresponds to \\ell_1 (lasso). “Bayesian regularisation” and “frequentist penalty” are equivalent for these conjugate cases, with the regularisation strength set by the prior variance.\nWhen to go full Bayes. When you need credible intervals on each \\beta_j (easy: \\mu_\\beta \\pm 1.96 \\sqrt{\\Sigma_{jj}}) or on predictions (propagate \\Sigma_\\beta through the new-X prediction). Point estimate alone — just use ridge.\n\n\n\nReturn to the course home.",
-    "crumbs": [
-      "Overview",
-      "Exercises"
-    ]
-  },
-  {
-    "objectID": "lectures/03-mcmc.html",
-    "href": "lectures/03-mcmc.html",
-    "title": "3 · MCMC — sampling the posterior when there’s no closed form",
-    "section": "",
-    "text": "For most interesting models, the posterior p(\\theta \\mid y) has no closed form. We can compute the unnormalised posterior p(y \\mid \\theta) p(\\theta) at any \\theta, but we can’t integrate it and we can’t sample from it directly.\nThe workaround: Markov Chain Monte Carlo. Build a Markov chain whose stationary distribution is the posterior. Run it long enough; the samples are approximately from p(\\theta \\mid y).",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "3 · MCMC — sampling the posterior when there's no closed form"
-    ]
-  },
-  {
-    "objectID": "lectures/03-mcmc.html#the-problem",
-    "href": "lectures/03-mcmc.html#the-problem",
-    "title": "3 · MCMC — sampling the posterior when there’s no closed form",
-    "section": "",
-    "text": "For most interesting models, the posterior p(\\theta \\mid y) has no closed form. We can compute the unnormalised posterior p(y \\mid \\theta) p(\\theta) at any \\theta, but we can’t integrate it and we can’t sample from it directly.\nThe workaround: Markov Chain Monte Carlo. Build a Markov chain whose stationary distribution is the posterior. Run it long enough; the samples are approximately from p(\\theta \\mid y).",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "3 · MCMC — sampling the posterior when there's no closed form"
-    ]
-  },
-  {
-    "objectID": "lectures/03-mcmc.html#metropolis-hastings-the-oldest-workhorse",
-    "href": "lectures/03-mcmc.html#metropolis-hastings-the-oldest-workhorse",
-    "title": "3 · MCMC — sampling the posterior when there’s no closed form",
-    "section": "Metropolis-Hastings (the oldest workhorse)",
-    "text": "Metropolis-Hastings (the oldest workhorse)\nStart at any \\theta_0. At each step:\n\nPropose \\theta^* \\sim q(\\cdot \\mid \\theta_{t-1}) from some proposal distribution.\nCompute \\alpha = \\min\\!\\left(1, \\frac{p(y \\mid \\theta^*) p(\\theta^*)}{p(y \\mid \\theta_{t-1}) p(\\theta_{t-1})} \\cdot \\frac{q(\\theta_{t-1} \\mid \\theta^*)}{q(\\theta^* \\mid \\theta_{t-1})}\\right).\nWith probability \\alpha, accept: \\theta_t = \\theta^*. Else reject: \\theta_t = \\theta_{t-1}.\n\nTheory: the chain converges to the posterior as long as the proposal q is reasonable. Practice: tuning is painful. The proposal step size that gives acceptance rates ~25% in low dimensions becomes catastrophically inefficient in high dimensions.",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "3 · MCMC — sampling the posterior when there's no closed form"
-    ]
-  },
-  {
-    "objectID": "lectures/03-mcmc.html#gibbs-sampling",
-    "href": "lectures/03-mcmc.html#gibbs-sampling",
-    "title": "3 · MCMC — sampling the posterior when there’s no closed form",
-    "section": "Gibbs sampling",
-    "text": "Gibbs sampling\nIf you can sample from the full conditionals p(\\theta_i \\mid \\theta_{-i}, y) for each coordinate i, Gibbs sampling updates one coordinate at a time: \n\\theta_i^{(t)} \\sim p(\\theta_i \\mid \\theta_{-i}^{(t-1)}, y).\n\nWorks beautifully when the full conditionals are standard distributions (conjugate within the model). Fails when they aren’t — you end up inside a Metropolis step for each coordinate anyway.",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "3 · MCMC — sampling the posterior when there's no closed form"
-    ]
-  },
-  {
-    "objectID": "lectures/03-mcmc.html#hamiltonian-monte-carlo-hmc",
-    "href": "lectures/03-mcmc.html#hamiltonian-monte-carlo-hmc",
-    "title": "3 · MCMC — sampling the posterior when there’s no closed form",
-    "section": "Hamiltonian Monte Carlo (HMC)",
-    "text": "Hamiltonian Monte Carlo (HMC)\nThe modern workhorse. Introduces a fictitious momentum variable p with p \\sim \\mathcal{N}(0, M). Treats (\\theta, p) as position and momentum of a particle moving in a potential U(\\theta) = -\\log p(\\theta \\mid y). Simulates the Hamiltonian dynamics for a short time, uses the final state as the proposal, accepts/rejects via Metropolis.\nWhy HMC works: the proposal is informed by the gradient \\nabla_\\theta \\log p(\\theta \\mid y), so it moves efficiently in high dimensions (where random-walk Metropolis dies).\nCaveats: need the gradient (automatic differentiation makes this painless), and need to tune the step size and trajectory length — which brings us to…",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "3 · MCMC — sampling the posterior when there's no closed form"
-    ]
-  },
-  {
-    "objectID": "lectures/03-mcmc.html#nuts-no-u-turn-sampler",
-    "href": "lectures/03-mcmc.html#nuts-no-u-turn-sampler",
-    "title": "3 · MCMC — sampling the posterior when there’s no closed form",
-    "section": "NUTS (No-U-Turn Sampler)",
-    "text": "NUTS (No-U-Turn Sampler)\nAutomatically tunes HMC’s trajectory length. Runs the simulation until the trajectory starts to turn back on itself, then stops. The modern default in Stan, PyMC, NumPyro.\nimport pymc as pm\n\nwith pm.Model() as model:\n    mu = pm.Normal(\"mu\", mu=0, sigma=10)\n    sigma = pm.HalfNormal(\"sigma\", sigma=5)\n    y = pm.Normal(\"y\", mu=mu, sigma=sigma, observed=observations)\n    trace = pm.sample(2000, tune=1000, chains=4, target_accept=0.95)\npm.sample uses NUTS by default. The call runs 4 chains in parallel for 2000 post-warmup samples each.",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "3 · MCMC — sampling the posterior when there's no closed form"
-    ]
-  },
-  {
-    "objectID": "lectures/03-mcmc.html#variational-inference-the-alternative",
-    "href": "lectures/03-mcmc.html#variational-inference-the-alternative",
-    "title": "3 · MCMC — sampling the posterior when there’s no closed form",
-    "section": "Variational inference (the alternative)",
-    "text": "Variational inference (the alternative)\nInstead of sampling, approximate the posterior with a tractable family (e.g., a product of normals) and minimise KL divergence. Converges much faster than MCMC but gives a biased approximation — the variational posterior is typically narrower than the true posterior.\nUse VI when:\n\nYou need speed over accuracy.\nThe posterior has many local modes (VI sticks near one; MCMC can hop).\nYou’re doing Bayesian deep learning (VI scales to millions of parameters; MCMC doesn’t).\n\nwith model:\n    approx = pm.fit(n=20_000, method=\"advi\")\n    trace_vi = approx.sample(2000)",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "3 · MCMC — sampling the posterior when there's no closed form"
-    ]
-  },
-  {
-    "objectID": "lectures/03-mcmc.html#three-red-flags-when-running-mcmc",
-    "href": "lectures/03-mcmc.html#three-red-flags-when-running-mcmc",
-    "title": "3 · MCMC — sampling the posterior when there’s no closed form",
-    "section": "Three red flags when running MCMC",
-    "text": "Three red flags when running MCMC\nSee Lecture 5 for diagnostics, but briefly: slow mixing, high autocorrelation, or R-hat &gt; 1.01 means something is wrong — reparametrise, tighten priors, or reconsider the model.",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "3 · MCMC — sampling the posterior when there's no closed form"
-    ]
-  },
-  {
-    "objectID": "lectures/03-mcmc.html#next",
-    "href": "lectures/03-mcmc.html#next",
-    "title": "3 · MCMC — sampling the posterior when there’s no closed form",
-    "section": "Next",
-    "text": "Next\n→ Lecture 4 · Hierarchical models",
-    "crumbs": [
-      "Overview",
-      "Lectures",
-      "3 · MCMC — sampling the posterior when there's no closed form"
-    ]
-  },
-  {
     "objectID": "lectures/04-hierarchical.html",
     "href": "lectures/04-hierarchical.html",
     "title": "4 · Hierarchical models",
@@ -917,87 +891,113 @@
     ]
   },
   {
-    "objectID": "lectures/02-conjugacy.html",
-    "href": "lectures/02-conjugacy.html",
-    "title": "2 · Conjugate priors",
+    "objectID": "about.html",
+    "href": "about.html",
+    "title": "About this course",
     "section": "",
-    "text": "A prior family is conjugate to a likelihood family if the posterior stays in the same family as the prior. The update becomes a function of the data acting on the prior’s hyperparameters — closed form, no integrals.\nConjugacy is a historical convenience in the age of closed-form math and a pedagogical convenience today. With modern MCMC, conjugacy is no longer required for practical Bayesian analysis. It still matters because:\n\nFast. Updates are O(1) in the hyperparameters; no sampling needed.\nInterpretable. The posterior has an exact form you can reason about.\nBuilding blocks. Conjugate updates appear inside Gibbs samplers for larger models.",
+    "text": "A graduate / professional course on Bayesian Statistics, delivered open-access by AIRINA Labs.",
     "crumbs": [
       "Overview",
-      "Lectures",
-      "2 · Conjugate priors"
+      "About"
     ]
   },
   {
-    "objectID": "lectures/02-conjugacy.html#the-idea",
-    "href": "lectures/02-conjugacy.html#the-idea",
-    "title": "2 · Conjugate priors",
+    "objectID": "about.html#scope-and-audience",
+    "href": "about.html#scope-and-audience",
+    "title": "About this course",
     "section": "",
-    "text": "A prior family is conjugate to a likelihood family if the posterior stays in the same family as the prior. The update becomes a function of the data acting on the prior’s hyperparameters — closed form, no integrals.\nConjugacy is a historical convenience in the age of closed-form math and a pedagogical convenience today. With modern MCMC, conjugacy is no longer required for practical Bayesian analysis. It still matters because:\n\nFast. Updates are O(1) in the hyperparameters; no sampling needed.\nInterpretable. The posterior has an exact form you can reason about.\nBuilding blocks. Conjugate updates appear inside Gibbs samplers for larger models.",
+    "text": "A graduate / professional course on Bayesian Statistics, delivered open-access by AIRINA Labs.",
     "crumbs": [
       "Overview",
-      "Lectures",
-      "2 · Conjugate priors"
+      "About"
     ]
   },
   {
-    "objectID": "lectures/02-conjugacy.html#the-canonical-conjugate-pairs",
-    "href": "lectures/02-conjugacy.html#the-canonical-conjugate-pairs",
-    "title": "2 · Conjugate priors",
-    "section": "The canonical conjugate pairs",
-    "text": "The canonical conjugate pairs\n\n\n\n\n\n\n\n\nLikelihood\nConjugate prior\nPosterior\n\n\n\n\nBernoulli / Binomial\nBeta\nBeta\n\n\nMultinomial / Categorical\nDirichlet\nDirichlet\n\n\nPoisson\nGamma\nGamma\n\n\nExponential\nGamma\nGamma\n\n\nNormal (known \\sigma^2, unknown \\mu)\nNormal\nNormal\n\n\nNormal (unknown \\mu, \\sigma^2)\nNormal-Inverse-Gamma\nNormal-Inverse-Gamma\n\n\n\nEvery classical closed-form Bayesian analysis uses one of these pairs.",
+    "objectID": "about.html#prerequisites",
+    "href": "about.html#prerequisites",
+    "title": "About this course",
+    "section": "Prerequisites",
+    "text": "Prerequisites\n\n\n\nTopic\nLevel needed\n\n\n\n\nProbability\nJoint, conditional, marginal; standard distributions\n\n\nStatistics (classical)\nLikelihood, MLE, hypothesis testing\n\n\nLinear algebra\nMatrices, systems Ax=b\n\n\nCalculus\nIntegration (don’t need to compute them — PyMC does)\n\n\nPython\nNumPy + matplotlib fluent",
     "crumbs": [
       "Overview",
-      "Lectures",
-      "2 · Conjugate priors"
+      "About"
     ]
   },
   {
-    "objectID": "lectures/02-conjugacy.html#the-betabinomial-update-worked",
-    "href": "lectures/02-conjugacy.html#the-betabinomial-update-worked",
-    "title": "2 · Conjugate priors",
-    "section": "The Beta–Binomial update (worked)",
-    "text": "The Beta–Binomial update (worked)\nIf \\theta \\sim \\text{Beta}(\\alpha, \\beta) and k \\mid \\theta \\sim \\text{Binomial}(n, \\theta), then \n\\theta \\mid k \\sim \\text{Beta}(\\alpha + k, \\beta + n - k).\n\nInterpretation: the Beta(\\alpha, \\beta) prior is equivalent to “\\alpha - 1 prior pseudo-heads and \\beta - 1 pseudo-tails”. The data adds k real heads and n - k real tails. The posterior counts are the sum.",
+    "objectID": "about.html#software",
+    "href": "about.html#software",
+    "title": "About this course",
+    "section": "Software",
+    "text": "Software\npip install pymc arviz matplotlib numpy pandas\nPyMC is pure-Python on JAX or PyTensor backends. No Stan toolchain required.",
     "crumbs": [
       "Overview",
-      "Lectures",
-      "2 · Conjugate priors"
+      "About"
     ]
   },
   {
-    "objectID": "lectures/02-conjugacy.html#the-normalnormal-update-univariate-known-sigma2",
-    "href": "lectures/02-conjugacy.html#the-normalnormal-update-univariate-known-sigma2",
-    "title": "2 · Conjugate priors",
-    "section": "The Normal–Normal update (univariate, known \\sigma^2)",
-    "text": "The Normal–Normal update (univariate, known \\sigma^2)\nIf \\mu \\sim \\mathcal{N}(\\mu_0, \\tau_0^2) and y_1, \\ldots, y_n \\mid \\mu \\stackrel{\\text{iid}}{\\sim} \\mathcal{N}(\\mu, \\sigma^2) with \\sigma^2 known, then \n\\mu \\mid y_1, \\ldots, y_n \\sim \\mathcal{N}(\\mu_1, \\tau_1^2),\n where \n\\tau_1^{-2} = \\tau_0^{-2} + n \\sigma^{-2}, \\qquad \\mu_1 = \\tau_1^2 \\big( \\tau_0^{-2} \\mu_0 + n \\sigma^{-2} \\bar{y} \\big).\n\nTwo things to notice:\n\nPrecisions add: posterior precision \\tau_1^{-2} = prior precision + data precision (n/\\sigma^2). “Information combines additively in precision.”\nPosterior mean is a precision-weighted average of the prior mean \\mu_0 and the sample mean \\bar{y}. More data (large n) shrinks the posterior toward \\bar{y}; a very informative prior (small \\tau_0^2) keeps it near \\mu_0.",
+    "objectID": "about.html#why-pymc",
+    "href": "about.html#why-pymc",
+    "title": "About this course",
+    "section": "Why PyMC",
+    "text": "Why PyMC\nWe use PyMC (not Stan or NumPyro) because:\n\nPythonic. Model definitions look like standard Python. No separate language.\nBacked by ArviZ. Diagnostics, posterior plots, model comparison are one-liners.\nModern samplers. NUTS + HMC; variational inference where speed matters.\n\nStan is a defensible alternative (more mature, better papers); NumPyro is defensible for JAX-first pipelines. Pick PyMC when you want the fastest path from problem description to fitted model.",
     "crumbs": [
       "Overview",
-      "Lectures",
-      "2 · Conjugate priors"
+      "About"
     ]
   },
   {
-    "objectID": "lectures/02-conjugacy.html#the-limits-of-conjugacy",
-    "href": "lectures/02-conjugacy.html#the-limits-of-conjugacy",
-    "title": "2 · Conjugate priors",
-    "section": "The limits of conjugacy",
-    "text": "The limits of conjugacy\n\nOnly a handful of model families admit conjugate priors. The second you need a non-standard likelihood or a prior that encodes real domain knowledge (not a conjugate textbook distribution), the magic breaks.\nMultivariate extensions are notationally painful.\nConjugacy doesn’t scale to hierarchical models — covered in Lecture 4.\n\nIn practice: use conjugate pairs where they fit (coin flips, email open rates, simple A/B tests). Use MCMC or variational inference (Lecture 3) for everything else.",
+    "objectID": "about.html#licence",
+    "href": "about.html#licence",
+    "title": "About this course",
+    "section": "Licence",
+    "text": "Licence\n\nContent: CC BY 4.0\nCode: MIT",
     "crumbs": [
       "Overview",
-      "Lectures",
-      "2 · Conjugate priors"
+      "About"
     ]
   },
   {
-    "objectID": "lectures/02-conjugacy.html#next",
-    "href": "lectures/02-conjugacy.html#next",
-    "title": "2 · Conjugate priors",
-    "section": "Next",
-    "text": "Next\n→ Lecture 3 · MCMC",
+    "objectID": "about.html#citation",
+    "href": "about.html#citation",
+    "title": "About this course",
+    "section": "Citation",
+    "text": "Citation\n@misc{airina2026bayes,\n  title        = {Bayesian Statistics},\n  author       = {{AIRINA Labs}},\n  year         = {2026},\n  howpublished = {\\url{https://airina-labs.github.io/bayesian-statistics/}}\n}",
     "crumbs": [
       "Overview",
-      "Lectures",
-      "2 · Conjugate priors"
+      "About"
+    ]
+  },
+  {
+    "objectID": "about.html#related",
+    "href": "about.html#related",
+    "title": "About this course",
+    "section": "Related",
+    "text": "Related\n\nSister sites: ML · DL · NLP · RL · MLOps · TDA · Linear Algebra with Julia · Numerical Analysis with Python\nBayesian Statistics PDF notes (FR + EN)",
+    "crumbs": [
+      "Overview",
+      "About"
+    ]
+  },
+  {
+    "objectID": "exercises.html",
+    "href": "exercises.html",
+    "title": "Exercises",
+    "section": "",
+    "text": "The exercises are graded easy / medium / hard and tagged by lecture. Solutions sit behind an expandable Show solution fold — try to write yours down first. Items marked open have no single correct answer; a satisfactory response is graded on the quality of the argument, not a numeric match.",
+    "crumbs": [
+      "Overview",
+      "Exercises"
+    ]
+  },
+  {
+    "objectID": "exercises.html#the-bank",
+    "href": "exercises.html#the-bank",
+    "title": "Exercises",
+    "section": "The bank",
+    "text": "The bank\n\nExercise 01 · Lecture 1 — The Bayesian setup · easy · formula\nWrite Bayes’ theorem for parameters \\theta given data y, labeling the four terms. In what sense are the prior and likelihood “equal partners”?\n\n\nShow solution\n\n\n\\underbrace{p(\\theta | y)}_{\\text{posterior}} = \\frac{\\underbrace{p(y | \\theta)}_{\\text{likelihood}} \\cdot \\underbrace{p(\\theta)}_{\\text{prior}}}{\\underbrace{p(y)}_{\\text{evidence}}}.\n\nThe posterior is proportional to likelihood × prior; the evidence p(y) = \\int p(y|\\theta) p(\\theta) d\\theta is a normalising constant (independent of \\theta) that makes the posterior integrate to 1.\nEqual partners. On a log scale, \\log p(\\theta|y) = \\log p(y|\\theta) + \\log p(\\theta) - \\log p(y). The posterior log-density is the sum of two independently-specifiable pieces. The prior contributes information before the data; the likelihood contributes information from the data. Neither is “correction” or “regularisation” of the other — both are first-class model components.\nCaveat. In the limit of large data, the likelihood dominates (posterior concentrates near MLE regardless of prior shape, as long as the prior gives nonzero mass to the true parameter). In small-data regimes, the prior matters a lot and must be defensible.\n\n\n\nExercise 02 · Lecture 1 — The Bayesian setup · medium · reasoning\nName two situations where a Bayesian analysis is clearly preferred over frequentist inference, and one where it is clearly worse.\n\n\nShow solution\n\nBayesian wins: 1. Small sample with informative priors. A new drug trial with n = 30 patients. Frequentist CIs are wide; a weakly-informative prior (based on related drugs’ outcomes) yields a credible interval that is narrower and more defensible. The prior is explicit and inspectable, unlike the implicit assumptions of the frequentist analysis. 2. Decision theory with cost / loss functions. When you need the full posterior to compute expected loss under a decision, the Bayesian posterior gives it directly. Frequentist inference gives a point estimate + CI but not a probability distribution over parameters, so expected-loss decisions need additional structure.\nFrequentist wins: 1. Tightly-regulated contexts with no agreed-upon prior. FDA approval for an entirely new treatment class: no prior is non-controversial, so the most-defensible analysis uses the frequentist framework where only sampling distributions matter. Any Bayesian analysis invites arguments about prior choice.\nCaveat. The “Bayes vs frequentist” dichotomy is often less sharp than it looks — hierarchical Bayes recovers shrinkage estimators that frequentist can derive, and many “frequentist” results use implicit priors. The real question is often which assumptions am I making, and are they defensible? — the framework is secondary.\n\n\n\nExercise 03 · Lecture 2 — Conjugacy · medium · calculation\nDerive the posterior for the Beta-Binomial model: prior \\theta \\sim \\text{Beta}(\\alpha, \\beta), data y \\sim \\text{Binomial}(n, \\theta) with y successes observed.\n\n\nShow solution\n\nPrior: \np(\\theta) \\propto \\theta^{\\alpha - 1} (1 - \\theta)^{\\beta - 1}.\n\nLikelihood (as a function of \\theta; drop the constants that don’t involve \\theta): \np(y | \\theta) \\propto \\theta^y (1 - \\theta)^{n - y}.\n\nPosterior: \np(\\theta | y) \\propto p(y | \\theta) \\cdot p(\\theta) \\propto \\theta^{\\alpha + y - 1} (1 - \\theta)^{\\beta + n - y - 1}.\n\nRecognise this as the kernel of a \\text{Beta}(\\alpha + y, \\beta + n - y) distribution. So \n\\boxed{\\theta | y \\sim \\text{Beta}(\\alpha + y, \\beta + n - y).}\n\nInterpretation. Starting from \\text{Beta}(\\alpha, \\beta) with “pseudo-counts” (\\alpha, \\beta): update \\alpha \\mapsto \\alpha + y (prior successes + observed successes) and \\beta \\mapsto \\beta + n - y (prior failures + observed failures). The Beta prior is the conjugate prior for Binomial — the posterior is in the same family, closed-form, no integration needed.\nPosterior mean. \\mathbb{E}[\\theta | y] = (\\alpha + y) / (\\alpha + \\beta + n). A weighted average of the prior mean \\alpha/(\\alpha + \\beta) and the MLE y/n, with weights (\\alpha + \\beta) and n respectively. More data → more weight on MLE.\n\n\n\nExercise 04 · Lecture 2 — Conjugacy · medium · calculation\nFor a normal likelihood with known variance \\sigma^2 and a normal prior \\mu \\sim \\mathcal{N}(\\mu_0, \\tau_0^2), derive the posterior for \\mu given a single observation y.\n\n\nShow solution\n\nPrior: \np(\\mu) \\propto \\exp\\!\\left(-\\frac{(\\mu - \\mu_0)^2}{2\\tau_0^2}\\right).\n\nLikelihood: \np(y | \\mu) \\propto \\exp\\!\\left(-\\frac{(y - \\mu)^2}{2\\sigma^2}\\right).\n\nMultiply and complete the square in \\mu: \np(\\mu | y) \\propto \\exp\\!\\left( -\\frac{1}{2}\\left[ \\frac{(\\mu - \\mu_0)^2}{\\tau_0^2} + \\frac{(\\mu - y)^2}{\\sigma^2} \\right] \\right).\n\nThe quadratic in \\mu is \n\\mu^2 \\left(\\frac{1}{\\tau_0^2} + \\frac{1}{\\sigma^2}\\right) - 2\\mu \\left(\\frac{\\mu_0}{\\tau_0^2} + \\frac{y}{\\sigma^2}\\right) + \\text{const}.\n\nCompleting the square gives a Gaussian in \\mu with: \n\\tau_1^2 = \\left(\\frac{1}{\\tau_0^2} + \\frac{1}{\\sigma^2}\\right)^{-1}, \\qquad \\mu_1 = \\tau_1^2 \\left(\\frac{\\mu_0}{\\tau_0^2} + \\frac{y}{\\sigma^2}\\right).\n\nSo \n\\boxed{\\mu | y \\sim \\mathcal{N}(\\mu_1, \\tau_1^2).}\n\nInterpretation. Posterior precision = prior precision + data precision. \\mu_1 is a precision-weighted average of prior mean and observed y. With n observations instead of one, replace y with \\bar y and \\sigma^2 with \\sigma^2/n. The normal–normal update is the canonical example of how precisions add in Bayesian conjugate updates.\n\n\n\nExercise 05 · Lecture 3 — MCMC · medium · algorithm\nDescribe the Metropolis-Hastings algorithm in four steps. What does “detailed balance” guarantee?\n\n\nShow solution\n\nSetup. Target distribution \\pi(\\theta) known up to a constant. Proposal distribution q(\\theta' | \\theta) (easy to sample from).\nThe algorithm. Initialise \\theta_0. For t = 1, 2, \\ldots: 1. Sample proposal \\theta' \\sim q(\\theta' | \\theta_{t-1}). 2. Compute acceptance ratio \nA(\\theta', \\theta_{t-1}) = \\min\\!\\left(1, \\frac{\\pi(\\theta') \\cdot q(\\theta_{t-1} | \\theta')}{\\pi(\\theta_{t-1}) \\cdot q(\\theta' | \\theta_{t-1})}\\right).\n 3. Draw u \\sim \\text{Uniform}(0, 1). If u &lt; A, set \\theta_t = \\theta' (accept); else \\theta_t = \\theta_{t-1} (reject, stay). 4. Repeat.\nDetailed balance. The construction ensures that \\pi(\\theta) p(\\theta \\to \\theta') = \\pi(\\theta') p(\\theta' \\to \\theta) for all pairs, where p(\\theta \\to \\theta') is the actual transition probability (proposal × accept). Detailed balance guarantees \\pi is the stationary distribution of the Markov chain, so samples from the chain (after burn-in) are from \\pi.\nWhy the acceptance ratio has that specific form. Just enough to balance any asymmetry in the proposal: if q is symmetric (q(\\theta'|\\theta) = q(\\theta|\\theta')), the ratio simplifies to \\min(1, \\pi(\\theta')/\\pi(\\theta)) — the original Metropolis form. The generalisation to asymmetric q is what makes the method practically useful (adaptive proposals, HMC).\n\n\n\nExercise 06 · Lecture 3 — MCMC · hard · when\nWhen does Gibbs sampling apply, and why is it attractive when it does?\n\n\nShow solution\n\nWhen Gibbs applies. When you can sample from every full conditional p(\\theta_j | \\theta_{-j}, y) exactly — i.e., for each coordinate, the distribution of \\theta_j given all other coordinates and the data is a known tractable distribution.\nWhy attractive. 1. No tuning. Metropolis-Hastings requires choosing proposal variance; Gibbs has no free parameter — just sample from each conditional in turn. 2. 100% acceptance. Every proposed update is from the exact conditional, so every step moves (no wasted rejections). 3. Natural for hierarchical models. Models with layers of latent variables (e.g., LDA, hierarchical Bayes) often have conjugate conditionals at every layer; Gibbs is the most-natural inference algorithm.\nWhen Gibbs doesn’t apply. If any full conditional is intractable, you cannot do pure Gibbs. Options: - Metropolis-within-Gibbs: use an MH step for the hard coordinate while using exact conditionals for the rest. - Augmentation: introduce auxiliary variables to make all conditionals tractable (e.g., Pólya-Gamma for logistic regression). - Switch to HMC / NUTS: more robust for complex geometries; implemented in PyMC, Stan, NumPyro.\nCaveat. Gibbs mixes slowly when parameters are strongly correlated (the conditional updates become tiny moves in the directions of correlation). HMC / NUTS scale better in high dimensions precisely because they exploit gradient information to avoid this. For problems with \\dim(\\theta) &gt; 10 and non-trivial correlations, prefer HMC.\n\n\n\nExercise 07 · Lecture 4 — Hierarchical · medium · model\nA pharmacology study measures drug effect in 20 hospitals, with n_j patients per hospital. Explain the three modeling choices (no pooling / complete pooling / partial pooling) and when each is right.\n\n\nShow solution\n\nLet \\mu_j be the mean drug effect at hospital j, estimated from n_j patients.\n\nNo pooling (separate per hospital). Each \\mu_j estimated independently from hospital j’s data alone. Pros: no cross-contamination; each hospital’s estimate is “pure.” Cons: small-n_j hospitals have very noisy estimates; no information shared.\nComplete pooling (one mean for all). Treat all 20 hospitals as one dataset; estimate a single \\mu. Pros: large effective sample size. Cons: assumes hospitals are identical; ignores the real cross-hospital variation.\nPartial pooling / hierarchical. \\mu_j \\sim \\mathcal{N}(\\mu_0, \\tau^2), with \\mu_0, \\tau themselves hyperparameters (typically with weak priors). Each hospital’s estimate is pulled toward the global mean \\mu_0, with strength determined by \\tau relative to \\sigma^2/n_j. Small hospitals get pulled more; large hospitals less.\n\nWhen each is right. - No pooling: hospitals are qualitatively different and shouldn’t inform each other. - Complete pooling: hospitals are identical and sample is just split by site. - Partial pooling: hospitals differ but are exchangeable — the realistic middle-ground assumption for most multi-site studies.\nOperational benefit. Partial pooling yields better estimates for every hospital, not just a nice global summary. Small-n_j hospitals borrow strength from the group; large-n_j hospitals are left mostly alone. In the Rubin 1981 “8 schools” example, this literally rescued a dataset from spurious cross-school differences.\n\n\n\nExercise 08 · Lecture 4 — Hierarchical · medium · shrinkage\nIn a hierarchical Bayesian model, posterior estimates for individual units are shrunk toward the group mean. Explain intuitively what this shrinkage does and why it reduces total error.\n\n\nShow solution\n\nWhat shrinkage does. For unit j with few observations, its MLE \\bar y_j is noisy (high variance, could be far from the true \\mu_j). The hierarchical posterior interpolates between \\bar y_j and the global mean \\mu_0: the fewer observations, the more weight on \\mu_0. The posterior mean is \n\\hat \\mu_j \\approx \\lambda_j \\bar y_j + (1 - \\lambda_j) \\mu_0, \\quad \\lambda_j = \\frac{n_j / \\sigma^2}{n_j / \\sigma^2 + 1/\\tau^2}.\n\nWhy it reduces total error. Over the J units, the total MSE is \n\\sum_j \\mathbb{E}[(\\hat\\mu_j - \\mu_j)^2] = \\sum_j \\text{Bias}^2(\\hat\\mu_j) + \\sum_j \\text{Var}(\\hat\\mu_j).\n\nMLE \\bar y_j is unbiased but high-variance. Shrinkage introduces controlled bias (toward \\mu_0) in exchange for reduced variance. The James–Stein result (1961) proved: for any J \\ge 3 normal means, there exists a shrinkage estimator that dominates the MLE in total MSE — uniformly, for all true \\mu_1, \\ldots, \\mu_J. Hierarchical Bayes achieves this with an explicit model of the group structure.\nThe counter-intuitive bit. Even when units are genuinely different, pulling noisy estimates toward the group mean improves accuracy on average. The gain is largest when units are similar and when n_j is small; disappears when n_j is huge. “Trust the group when you don’t know the individual well” is the operational summary.\n\n\n\nExercise 09 · Lecture 5 — Diagnostics · easy · tools\nName three convergence diagnostics for MCMC samples and what each tells you.\n\n\nShow solution\n\n\n\\hat R (Gelman-Rubin statistic). Compares within-chain variance to between-chain variance. If multiple chains started from different initial points have converged to the same distribution, \\hat R \\approx 1. Rule of thumb: \\hat R &lt; 1.01 is good; \\hat R &gt; 1.1 is bad. Modern Stan/PyMC use rank-normalised \\hat R which is more robust to heavy tails.\nEffective Sample Size (ESS). The number of independent draws your correlated MCMC samples are equivalent to. For autocorrelated MCMC, N_{\\text{eff}} &lt; N_{\\text{draws}}. Rule of thumb: N_{\\text{eff}} \\ge 400 for stable inference on tail quantiles; much less for means. ESS per parameter — a tail quantile needs more samples than a central moment.\nTrace plots. Visual: the time series of \\theta^{(t)} for each chain. A good trace looks like “fat hairy caterpillars” of similar means across chains (mixed well). A bad trace shows chains stuck at different levels, slow trends, or drift — a sign of non-convergence.\n\nCombined practice. Run \\ge 4 chains, compute \\hat R and ESS per parameter, visually inspect trace plots for the slowest-mixing parameter. If any chain shows pathology, address it (reparameterisation, non-centered formulation, better priors) before accepting the posterior.\nModern tooling. ArviZ wraps all these diagnostics in Python; its az.summary() reports \\hat R, ESS-bulk, and ESS-tail per parameter. Stan, PyMC, and NumPyro all output these natively.\n\n\n\nExercise 10 · Lecture 5 — Diagnostics · medium · ppc\nWhat is a posterior predictive check? Describe the procedure and give one example of what it catches.\n\n\nShow solution\n\nProcedure. Given fitted posterior p(\\theta | y): 1. Sample M draws from the posterior: \\theta^{(1)}, \\ldots, \\theta^{(M)}. 2. For each \\theta^{(m)}, simulate a fresh dataset \\tilde y^{(m)} \\sim p(y | \\theta^{(m)}) of the same size as the observed. 3. Compute summary statistics (mean, variance, max, min, q_{95}, custom) of both the observed y and the replicated \\tilde y^{(m)}. 4. Visualise: histograms of each summary statistic from the replicates with a vertical line at the observed value.\nWhat a healthy PPC looks like. The observed statistic sits comfortably within the bulk of the replicated distribution. The model can generate data like the data you observed.\nWhat it catches. Model misspecification not visible in parameter posteriors. Example: - Fitting a Poisson GLM to count data; the posterior for \\lambda looks fine. PPC: the observed variance is much larger than the replicated variance — Poisson’s mean-variance equality assumption is violated. The data has over-dispersion; use negative binomial or Poisson-gamma mixture instead. Posterior on \\lambda was correct given the Poisson assumption; it just had nothing to say about the assumption being wrong.\nRule. Always do PPC after Bayesian fitting. Parameters can be “well-estimated” under a wrong model; PPC reveals the wrongness.\n\n\n\nExercise 11 · Lecture 5 — Diagnostics · hard · alternatives\nName three situations where MCMC is the wrong tool, and what to use instead.\n\n\nShow solution\n\n\nHigh-dimensional models with tractable gradients. For \\dim(\\theta) &gt; 10^3 (e.g., Bayesian neural networks, latent variable models), MCMC mixing becomes impractical. Alternative: Variational inference (VI). Approximate p(\\theta|y) by a simpler family q_\\phi(\\theta) (mean-field Gaussian, normalising flow) and optimise \\phi to minimise KL(q_\\phi \\| p). Fast, deterministic, scalable. Caveat: VI underestimates posterior variance (mode-seeking), so it’s biased for interval estimation.\nReal-time inference under strict latency. MCMC takes seconds to minutes per posterior; Kalman-filter-type recursive Bayes updates take microseconds. Alternative: For linear Gaussian: Kalman filter. For non-linear/non-Gaussian: extended Kalman, unscented Kalman, or particle filters (sequential Monte Carlo).\nPoint estimates sufficient; no distribution needed. If you only care about the posterior mode (MAP) or posterior mean, run optimisation to find them directly. Alternative: Laplace approximation (Taylor-expand log-posterior around MAP; Hessian gives the covariance). Cheap, works well in moderate dimensions, standard in Bayesian GLMs (INLA, rstanarm optimisation).\n\nFourth case. Massive data (millions of observations) with simple likelihood. MCMC gets O(n) cost per iteration; prohibitive. Alternative: stochastic VI (Hoffman et al. 2013), Hamiltonian Monte Carlo on subsampled data (SG-HMC with caveats), or just-skip-Bayes and use regularised MLE if the goal is prediction. Bayes is a modelling choice, not a mandate.\n\n\n\nExercise 12 · Lab 1 — Bayesian linear regression · easy · formulas\nFor Bayesian linear regression y = X\\beta + \\varepsilon with \\varepsilon \\sim \\mathcal{N}(0, \\sigma^2 I) and Gaussian prior \\beta \\sim \\mathcal{N}(0, \\tau^2 I) (known \\sigma, \\tau), write the posterior for \\beta.\n\n\nShow solution\n\nThe posterior is Gaussian by conjugacy: \n\\beta | y \\sim \\mathcal{N}(\\mu_\\beta, \\Sigma_\\beta),\n with \n\\Sigma_\\beta = \\left(\\frac{1}{\\sigma^2} X^\\top X + \\frac{1}{\\tau^2} I\\right)^{-1}, \\qquad \\mu_\\beta = \\frac{1}{\\sigma^2} \\Sigma_\\beta X^\\top y.\n\nInterpretation. - The posterior precision is the sum of data precision (X^\\top X / \\sigma^2) and prior precision (I/\\tau^2). - The posterior mean is a ridge-regression solution with regularisation \\lambda = \\sigma^2 / \\tau^2: \n\\mu_\\beta = (X^\\top X + \\lambda I)^{-1} X^\\top y.\n Ridge regression is the posterior mode / mean of this exact Bayesian setup.\nConnection to frequentist. A Gaussian prior on \\beta corresponds to \\ell_2 regularisation; a Laplace prior corresponds to \\ell_1 (lasso). “Bayesian regularisation” and “frequentist penalty” are equivalent for these conjugate cases, with the regularisation strength set by the prior variance.\nWhen to go full Bayes. When you need credible intervals on each \\beta_j (easy: \\mu_\\beta \\pm 1.96 \\sqrt{\\Sigma_{jj}}) or on predictions (propagate \\Sigma_\\beta through the new-X prediction). Point estimate alone — just use ridge.\n\n\n\nReturn to the course home.",
+    "crumbs": [
+      "Overview",
+      "Exercises"
     ]
   }
 ]
