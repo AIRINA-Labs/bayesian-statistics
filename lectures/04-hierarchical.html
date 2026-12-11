@@ -6,6 +6,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
+<meta name="description" content="The no-pooling / complete-pooling / partial-pooling trichotomy, the 8 schools canonical example, varying intercepts and slopes, non-centred reparameterisation for HMC, and weakly-informative priors on scale parameters.">
 
 <title>4 · Hierarchical models – Bayesian Statistics — AIRINA Labs</title>
 <style>
@@ -85,9 +86,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-cf4ee3f2a56ed626dcda9eaeb9372f4c.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="../site_libs/bootstrap/bootstrap-dark-db57d11e7a795af70f882a508b90b36a.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="../site_libs/bootstrap/bootstrap-cf4ee3f2a56ed626dcda9eaeb9372f4c.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-78089faa40d358c8e51550ff2f24e814.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-dark-a8b0219742e85bcefcb71ef9e5640123.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../site_libs/bootstrap/bootstrap-78089faa40d358c8e51550ff2f24e814.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -535,11 +536,15 @@ window.Quarto = {
     <h2 id="toc-title">On this page</h2>
    
   <ul>
-  <li><a href="#the-setup" id="toc-the-setup" class="nav-link active" data-scroll-target="#the-setup">The setup</a></li>
-  <li><a href="#a-worked-structure" id="toc-a-worked-structure" class="nav-link" data-scroll-target="#a-worked-structure">A worked structure</a></li>
-  <li><a href="#three-things-hierarchical-models-buy-you" id="toc-three-things-hierarchical-models-buy-you" class="nav-link" data-scroll-target="#three-things-hierarchical-models-buy-you">Three things hierarchical models buy you</a></li>
-  <li><a href="#the-classical-textbook-example-8-schools" id="toc-the-classical-textbook-example-8-schools" class="nav-link" data-scroll-target="#the-classical-textbook-example-8-schools">The classical textbook example: 8 Schools</a></li>
-  <li><a href="#reparametrisation-non-centred-parametrisation" id="toc-reparametrisation-non-centred-parametrisation" class="nav-link" data-scroll-target="#reparametrisation-non-centred-parametrisation">Reparametrisation: non-centred parametrisation</a></li>
+  <li><a href="#what-youll-get-from-this-lecture" id="toc-what-youll-get-from-this-lecture" class="nav-link active" data-scroll-target="#what-youll-get-from-this-lecture">What you’ll get from this lecture</a></li>
+  <li><a href="#the-no-pooling-complete-pooling-trichotomy" id="toc-the-no-pooling-complete-pooling-trichotomy" class="nav-link" data-scroll-target="#the-no-pooling-complete-pooling-trichotomy">The no-pooling / complete-pooling trichotomy</a></li>
+  <li><a href="#the-8-schools-example" id="toc-the-8-schools-example" class="nav-link" data-scroll-target="#the-8-schools-example">The 8-schools example</a></li>
+  <li><a href="#the-funnel-why-the-centred-model-struggles" id="toc-the-funnel-why-the-centred-model-struggles" class="nav-link" data-scroll-target="#the-funnel-why-the-centred-model-struggles">The funnel: why the centred model struggles</a></li>
+  <li><a href="#hierarchical-regression-varying-intercepts-and-slopes" id="toc-hierarchical-regression-varying-intercepts-and-slopes" class="nav-link" data-scroll-target="#hierarchical-regression-varying-intercepts-and-slopes">Hierarchical regression: varying intercepts and slopes</a></li>
+  <li><a href="#priors-on-scale-parameters-the-gelman-recommendations" id="toc-priors-on-scale-parameters-the-gelman-recommendations" class="nav-link" data-scroll-target="#priors-on-scale-parameters-the-gelman-recommendations">Priors on scale parameters — the Gelman recommendations</a></li>
+  <li><a href="#hierarchical-models-are-empirical-bayes-at-the-limit" id="toc-hierarchical-models-are-empirical-bayes-at-the-limit" class="nav-link" data-scroll-target="#hierarchical-models-are-empirical-bayes-at-the-limit">Hierarchical models are empirical Bayes at the limit</a></li>
+  <li><a href="#honest-caveats" id="toc-honest-caveats" class="nav-link" data-scroll-target="#honest-caveats">Honest caveats</a></li>
+  <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
   <li><a href="#next" id="toc-next" class="nav-link" data-scroll-target="#next">Next</a></li>
   </ul>
 <div class="toc-actions"><ul><li><a href="https://github.com/AIRINA-Labs/bayesian-statistics/edit/main/lectures/04-hierarchical.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/AIRINA-Labs/bayesian-statistics/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
@@ -551,9 +556,14 @@ window.Quarto = {
 <header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../lectures/01-the-bayesian-setup.html">Lectures</a></li><li class="breadcrumb-item"><a href="../lectures/04-hierarchical.html">4 · Hierarchical models</a></li></ol></nav>
 <div class="quarto-title">
 <div class="quarto-title-block"><div><h1 class="title">4 · Hierarchical models</h1><button type="button" class="btn code-tools-button" id="quarto-code-tools-source"><i class="bi"></i> Code</button></div></div>
-<p class="subtitle lead">The Bayesian power move — partial pooling, shrinkage, borrowing strength</p>
+<p class="subtitle lead">Partial pooling, shrinkage, and the 8-schools example that teaches most of Bayesian multilevel modelling</p>
 </div>
 
+<div>
+  <div class="description">
+    The no-pooling / complete-pooling / partial-pooling trichotomy, the 8 schools canonical example, varying intercepts and slopes, non-centred reparameterisation for HMC, and weakly-informative priors on scale parameters.
+  </div>
+</div>
 
 
 <div class="quarto-title-meta">
@@ -568,75 +578,216 @@ window.Quarto = {
 </header>
 
 
-<div class="callout callout-style-default callout-warning callout-titled">
-<div class="callout-header d-flex align-content-center">
-<div class="callout-icon-container">
-<i class="callout-icon"></i>
-</div>
-<div class="callout-title-container flex-fill">
-<span class="screen-reader-only">Warning</span>Status
-</div>
-</div>
-<div class="callout-body-container callout-body">
-<p>Draft outline — expanding with 8-schools-style worked example.</p>
-</div>
-</div>
-<section id="the-setup" class="level2">
-<h2 class="anchored" data-anchor-id="the-setup">The setup</h2>
-<p>You have data in groups: students in schools, patients in hospitals, sensors on sites, baseball players on teams. Two naive approaches:</p>
+<section id="what-youll-get-from-this-lecture" class="level2">
+<h2 class="anchored" data-anchor-id="what-youll-get-from-this-lecture">What you’ll get from this lecture</h2>
+<p>By the end of this page you’ll be able to:</p>
 <ul>
-<li><strong>Pool everything</strong>: treat all data as one big group, fit a single model. Loses between-group structure.</li>
-<li><strong>Separate models</strong>: fit one model per group. Fails on small groups (overfits within each).</li>
+<li>Place any grouped-data problem on the no-pooling / complete-pooling / partial-pooling axis, and defend which one your problem needs.</li>
+<li>Fit the 8-schools model from Rubin (1981) in PyMC, interpret the posterior shrinkage, and relate it to empirical-Bayes estimation.</li>
+<li>Extend the hierarchical pattern to regression with varying intercepts and varying slopes, including the correlation between the two.</li>
+<li>Diagnose the funnel pathology in hierarchical HMC fits and rewrite the model in non-centred form to fix divergent transitions.</li>
 </ul>
-<p>The Bayesian <strong>hierarchical</strong> model gets the best of both: group-level parameters are drawn from a <strong>population distribution</strong>, which is itself learned from the data. Groups with lots of data are estimated mostly on their own; groups with little data are shrunk toward the population mean.</p>
 </section>
-<section id="a-worked-structure" class="level2">
-<h2 class="anchored" data-anchor-id="a-worked-structure">A worked structure</h2>
-<p>Suppose for group <span class="math inline">g = 1, \ldots, G</span> we observe <span class="math inline">y_{g,i}</span> with group-level mean <span class="math inline">\mu_g</span>: <span class="math display">
-y_{g,i} \mid \mu_g, \sigma \sim \mathcal{N}(\mu_g, \sigma^2), \qquad \mu_g \mid \mu_\text{pop}, \tau \sim \mathcal{N}(\mu_\text{pop}, \tau^2),
-</span> with priors on the hyperparameters <span class="math inline">\mu_\text{pop}, \tau, \sigma</span>.</p>
-<p>The <span class="math inline">\mu_\text{pop}</span> and <span class="math inline">\tau</span> are <strong>shared across groups</strong>. Small-data groups have posterior <span class="math inline">\mu_g</span> pulled toward <span class="math inline">\mu_\text{pop}</span> (shrinkage). Large-data groups stay near their own sample mean (the data dominates).</p>
-<p>In PyMC:</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pymc <span class="im">as</span> pm</span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Suppose data is (G groups, each with n_g observations)</span></span>
-<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> pm.Model() <span class="im">as</span> hierarchical:</span>
-<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Hyperpriors (population-level)</span></span>
-<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    mu_pop <span class="op">=</span> pm.Normal(<span class="st">"mu_pop"</span>, mu<span class="op">=</span><span class="dv">0</span>, sigma<span class="op">=</span><span class="dv">10</span>)</span>
-<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>    tau <span class="op">=</span> pm.HalfNormal(<span class="st">"tau"</span>, sigma<span class="op">=</span><span class="dv">5</span>)</span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    sigma <span class="op">=</span> pm.HalfNormal(<span class="st">"sigma"</span>, sigma<span class="op">=</span><span class="dv">5</span>)</span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Group-level effects</span></span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    mu_g <span class="op">=</span> pm.Normal(<span class="st">"mu_g"</span>, mu<span class="op">=</span>mu_pop, sigma<span class="op">=</span>tau, shape<span class="op">=</span>G)</span>
-<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Likelihood</span></span>
-<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    y <span class="op">=</span> pm.Normal(<span class="st">"y"</span>, mu<span class="op">=</span>mu_g[group_idx], sigma<span class="op">=</span>sigma, observed<span class="op">=</span>observations)</span>
-<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>    trace <span class="op">=</span> pm.sample(<span class="dv">2000</span>, tune<span class="op">=</span><span class="dv">1000</span>, target_accept<span class="op">=</span><span class="fl">0.95</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<section id="the-no-pooling-complete-pooling-trichotomy" class="level2">
+<h2 class="anchored" data-anchor-id="the-no-pooling-complete-pooling-trichotomy">The no-pooling / complete-pooling trichotomy</h2>
+<p>You have data organised in <span class="math inline">J</span> groups: students in schools, patients in hospitals, sensors on devices, products in categories. For each group <span class="math inline">j</span> you observe <span class="math inline">n_j</span> data points and want to estimate some parameter <span class="math inline">\theta_j</span> — a mean, a treatment effect, a regression coefficient.</p>
+<p>Three options:</p>
+<p><strong>Complete pooling.</strong> Ignore the groups. Fit one global <span class="math inline">\theta</span> to all the data: <span class="math display">
+y_{j,i} \sim p(y \mid \theta), \qquad \theta \sim p(\theta).
+</span> Maximum information, minimum flexibility. Correct if the groups are genuinely identical — and wrong, usually by a lot, otherwise. Information from groups with large <span class="math inline">n_j</span> swamps information from groups with small <span class="math inline">n_j</span>.</p>
+<p><strong>No pooling.</strong> Fit <span class="math inline">J</span> independent models, one per group: <span class="math display">
+y_{j,i} \sim p(y \mid \theta_j), \qquad \theta_j \sim p(\theta), \; \text{independent across } j.
+</span> Maximum flexibility, minimum information-sharing. Each small group is estimated from its own (small) data — the small-<span class="math inline">n_j</span> estimates are noisy and often extreme. The classical “law of small numbers” problem: in a kidney-cancer-rate map coloured by county, the counties with the highest and the lowest rates are both small, rural, and dominated by sampling variance (see Gelman et al.&nbsp;2008 “All Maps of Parameter Estimates Are Misleading”).</p>
+<p><strong>Partial pooling (hierarchical).</strong> The group-level parameters are drawn from a <em>population distribution</em>, itself learned from the data: <span class="math display">
+y_{j,i} \mid \theta_j \sim p(y \mid \theta_j), \qquad \theta_j \mid \mu, \tau \sim p(\theta \mid \mu, \tau), \qquad \mu, \tau \sim p(\mu, \tau).
+</span> The posterior for each <span class="math inline">\theta_j</span> is a <em>compromise</em> between the group’s own data and the overall population. Groups with lots of data stay near their sample estimate; groups with little data are shrunk toward the population mean. The amount of shrinkage is <em>learned</em> — it depends on how similar the groups actually are.</p>
+<p>Partial pooling dominates on almost every problem with grouped data. The reason, in two slogans: <em>you have more data than the smallest group has</em>, and <em>groups are informative about one another</em>. Ignoring either slogan costs you.</p>
 </section>
-<section id="three-things-hierarchical-models-buy-you" class="level2">
-<h2 class="anchored" data-anchor-id="three-things-hierarchical-models-buy-you">Three things hierarchical models buy you</h2>
-<ol type="1">
-<li><strong>Partial pooling</strong>: estimates for small groups improve (lower variance) at the cost of mild bias toward the population.</li>
-<li><strong>Automatic multi-level uncertainty</strong>: predictions for a <em>new</em> group (never seen in training) correctly draw from the hyperparameter posterior.</li>
-<li><strong>Interpretable structure</strong>: <span class="math inline">\tau</span> tells you how much groups differ from each other. If <span class="math inline">\tau \to 0</span>, the groups are identical; if <span class="math inline">\tau \to \infty</span>, they are unrelated.</li>
-</ol>
+<section id="the-8-schools-example" class="level2">
+<h2 class="anchored" data-anchor-id="the-8-schools-example">The 8-schools example</h2>
+<p>Rubin (1981) “Estimation in parallel randomized experiments” <em>Journal of Educational Statistics</em> 6(4):377–401 reported results from 8 parallel SAT-coaching experiments at 8 schools. Each school had its own estimate <span class="math inline">y_j</span> of the treatment effect and its own standard error <span class="math inline">\sigma_j</span> (large enough samples that <span class="math inline">\sigma_j</span> is treated as known):</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>School</th>
+<th><span class="math inline">y_j</span> (effect estimate)</th>
+<th><span class="math inline">\sigma_j</span> (SE)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>A</td>
+<td>28</td>
+<td>15</td>
+</tr>
+<tr class="even">
+<td>B</td>
+<td>8</td>
+<td>10</td>
+</tr>
+<tr class="odd">
+<td>C</td>
+<td>-3</td>
+<td>16</td>
+</tr>
+<tr class="even">
+<td>D</td>
+<td>7</td>
+<td>11</td>
+</tr>
+<tr class="odd">
+<td>E</td>
+<td>-1</td>
+<td>9</td>
+</tr>
+<tr class="even">
+<td>F</td>
+<td>1</td>
+<td>11</td>
+</tr>
+<tr class="odd">
+<td>G</td>
+<td>18</td>
+<td>10</td>
+</tr>
+<tr class="even">
+<td>H</td>
+<td>12</td>
+<td>18</td>
+</tr>
+</tbody>
+</table>
+<p>The naive no-pooling estimate says school A had a +28-point effect and school C had a −3 effect. Are the schools really that different, or is most of the spread sampling noise?</p>
+<p>The hierarchical model: <span class="math display">
+y_j \mid \theta_j \sim \mathcal{N}(\theta_j, \sigma_j^2), \qquad \theta_j \mid \mu, \tau \sim \mathcal{N}(\mu, \tau^2),
+</span> with weakly-informative priors <span class="math inline">\mu \sim \mathcal{N}(0, 10^2)</span> and <span class="math inline">\tau \sim \mathrm{HalfNormal}(10)</span>. Here <span class="math inline">\sigma_j</span> is given (we trust the school-level standard errors); <span class="math inline">\mu</span> and <span class="math inline">\tau</span> are the population mean and between-school standard deviation.</p>
+<p><strong>Centred parameterisation</strong> — the direct transcription of the math:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pymc <span class="im">as</span> pm</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> arviz <span class="im">as</span> az</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>y_obs  <span class="op">=</span> np.array([<span class="dv">28</span>,  <span class="dv">8</span>, <span class="op">-</span><span class="dv">3</span>, <span class="dv">7</span>, <span class="op">-</span><span class="dv">1</span>,  <span class="dv">1</span>, <span class="dv">18</span>, <span class="dv">12</span>])</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>sigma  <span class="op">=</span> np.array([<span class="dv">15</span>, <span class="dv">10</span>, <span class="dv">16</span>, <span class="dv">11</span>, <span class="dv">9</span>, <span class="dv">11</span>, <span class="dv">10</span>, <span class="dv">18</span>])</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> pm.Model() <span class="im">as</span> eight_schools_centered:</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>    mu    <span class="op">=</span> pm.Normal(<span class="st">"mu"</span>, mu<span class="op">=</span><span class="dv">0</span>, sigma<span class="op">=</span><span class="dv">10</span>)</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    tau   <span class="op">=</span> pm.HalfNormal(<span class="st">"tau"</span>, sigma<span class="op">=</span><span class="dv">10</span>)</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    theta <span class="op">=</span> pm.Normal(<span class="st">"theta"</span>, mu<span class="op">=</span>mu, sigma<span class="op">=</span>tau, shape<span class="op">=</span><span class="dv">8</span>)</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    y     <span class="op">=</span> pm.Normal(<span class="st">"y"</span>, mu<span class="op">=</span>theta, sigma<span class="op">=</span>sigma, observed<span class="op">=</span>y_obs)</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    trace_c <span class="op">=</span> pm.sample(<span class="dv">2000</span>, tune<span class="op">=</span><span class="dv">2000</span>, target_accept<span class="op">=</span><span class="fl">0.95</span>,</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>                        chains<span class="op">=</span><span class="dv">4</span>, random_seed<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(az.summary(trace_c, var_names<span class="op">=</span>[<span class="st">"mu"</span>, <span class="st">"tau"</span>, <span class="st">"theta"</span>]))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Fitting this gives posterior means for the <span class="math inline">\theta_j</span> that are <strong>pulled toward each other</strong> compared with the raw <span class="math inline">y_j</span>. School A’s estimate drops from 28 toward roughly <span class="math inline">11</span>–<span class="math inline">14</span>; school C’s rises from <span class="math inline">-3</span> toward <span class="math inline">3</span>–<span class="math inline">7</span>. The data don’t support treating the schools as that different — <span class="math inline">\tau</span>’s posterior is diffuse and includes 0 with substantial mass. The honest reading: “the treatment works on average with modest variation across schools, and most of the apparent variation in <span class="math inline">y_j</span> is sampling noise.”</p>
+<p>This is <strong>partial pooling in action</strong>. Shrinkage toward the pooled mean is proportional to each school’s <span class="math inline">\sigma_j</span> (noisy schools get pulled more) and inversely proportional to <span class="math inline">\tau</span> (more between-school variability means less shrinkage).</p>
 </section>
-<section id="the-classical-textbook-example-8-schools" class="level2">
-<h2 class="anchored" data-anchor-id="the-classical-textbook-example-8-schools">The classical textbook example: 8 Schools</h2>
-<p>Gelman’s 8-schools example — 8 schools, each with an estimated treatment effect + standard error. A hierarchical model shows that most apparent differences across schools are noise, not real.</p>
+<section id="the-funnel-why-the-centred-model-struggles" class="level2">
+<h2 class="anchored" data-anchor-id="the-funnel-why-the-centred-model-struggles">The funnel: why the centred model struggles</h2>
+<p>If you run the code above you will almost certainly see divergent transitions — HMC’s warning that the sampler couldn’t accurately integrate the trajectory. The reason is <strong>Neal’s funnel</strong> (Neal 2003 “Slice sampling” <em>Annals of Statistics</em> 31(3):705–767; Betancourt &amp; Girolami 2015 “Hamiltonian Monte Carlo for Hierarchical Models” arXiv:1312.0906).</p>
+<p>Plot <span class="math inline">\log \tau</span> against any <span class="math inline">\theta_j</span> from the posterior. You’ll see a funnel shape: when <span class="math inline">\tau</span> is small, the <span class="math inline">\theta_j</span> cluster tightly around <span class="math inline">\mu</span>; when <span class="math inline">\tau</span> is large, they’re spread wide. The posterior geometry has a narrow neck at small <span class="math inline">\tau</span> that HMC can’t traverse — the step size that works at the wide base of the funnel is too large for the neck.</p>
+<p><strong>Non-centred parameterisation</strong> fixes this. Reparametrise the group-level effect as a standardised normal multiplied by <span class="math inline">\tau</span> and shifted by <span class="math inline">\mu</span>: <span class="math display">
+\theta_j = \mu + \tau \cdot \tilde\theta_j, \qquad \tilde\theta_j \sim \mathcal{N}(0, 1).
+</span> Mathematically equivalent — the implied prior on <span class="math inline">\theta_j</span> is still <span class="math inline">\mathcal{N}(\mu, \tau^2)</span>. Geometrically, the sampler now works in <span class="math inline">(\mu, \tau, \tilde\theta)</span>-space where the components are <em>a priori</em> uncoupled, and the funnel disappears.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> pm.Model() <span class="im">as</span> eight_schools_noncentered:</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    mu        <span class="op">=</span> pm.Normal(<span class="st">"mu"</span>, mu<span class="op">=</span><span class="dv">0</span>, sigma<span class="op">=</span><span class="dv">10</span>)</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    tau       <span class="op">=</span> pm.HalfNormal(<span class="st">"tau"</span>, sigma<span class="op">=</span><span class="dv">10</span>)</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>    theta_raw <span class="op">=</span> pm.Normal(<span class="st">"theta_raw"</span>, mu<span class="op">=</span><span class="dv">0</span>, sigma<span class="op">=</span><span class="dv">1</span>, shape<span class="op">=</span><span class="dv">8</span>)</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    theta     <span class="op">=</span> pm.Deterministic(<span class="st">"theta"</span>, mu <span class="op">+</span> tau <span class="op">*</span> theta_raw)</span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>    y         <span class="op">=</span> pm.Normal(<span class="st">"y"</span>, mu<span class="op">=</span>theta, sigma<span class="op">=</span>sigma, observed<span class="op">=</span>y_obs)</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a>    trace_nc  <span class="op">=</span> pm.sample(<span class="dv">2000</span>, tune<span class="op">=</span><span class="dv">2000</span>, target_accept<span class="op">=</span><span class="fl">0.95</span>,</span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>                          chains<span class="op">=</span><span class="dv">4</span>, random_seed<span class="op">=</span><span class="dv">0</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>On the same data, same priors, same sampler settings, the non-centred version typically produces zero divergences and effective sample sizes several times higher. <strong>Always try the non-centred parameterisation first on any hierarchical model where between-group variability may be small.</strong></p>
+<p>When should the centred parameterisation beat the non-centred? When the posterior is strongly data-driven — many observations per group, so <span class="math inline">\tau</span> is confidently large. The funnel neck lives where <span class="math inline">\tau</span> is small; if the data refute that, the centred parameterisation is fine. Betancourt &amp; Girolami (2015) and Papaspiliopoulos, Roberts, Sköld (2007) have the full analysis. In practice: default to non-centred, switch to centred only if you see worse sampling.</p>
 </section>
-<section id="reparametrisation-non-centred-parametrisation" class="level2">
-<h2 class="anchored" data-anchor-id="reparametrisation-non-centred-parametrisation">Reparametrisation: non-centred parametrisation</h2>
-<p>Naive hierarchical models often have posterior geometry with “funnels” — tight correlations between <span class="math inline">\tau</span> and the <span class="math inline">\mu_g</span> that make NUTS inefficient. Fix by rewriting as a non-centred model: <span class="math display">
-\mu_g = \mu_\text{pop} + \tau \cdot z_g, \qquad z_g \sim \mathcal{N}(0, 1).
+<section id="hierarchical-regression-varying-intercepts-and-slopes" class="level2">
+<h2 class="anchored" data-anchor-id="hierarchical-regression-varying-intercepts-and-slopes">Hierarchical regression: varying intercepts and slopes</h2>
+<p>Generalising beyond group-level means: in a regression context with predictors <span class="math inline">x</span> and groups <span class="math inline">j</span>, you can let the intercept or the slope (or both) vary by group.</p>
+<p><strong>Varying intercepts</strong> (random effects on intercept): <span class="math display">
+y_{j,i} = \alpha_j + \beta x_{j,i} + \varepsilon_{j,i}, \qquad \alpha_j \sim \mathcal{N}(\mu_\alpha, \tau_\alpha^2).
+</span> A single global slope <span class="math inline">\beta</span> but a group-specific baseline. This is what frequentists call a “random intercept model” — equivalent in the Bayesian framing with partial pooling on <span class="math inline">\alpha_j</span>.</p>
+<p><strong>Varying slopes</strong> (random effects on slope): <span class="math display">
+y_{j,i} = \alpha + \beta_j x_{j,i} + \varepsilon_{j,i}, \qquad \beta_j \sim \mathcal{N}(\mu_\beta, \tau_\beta^2).
+</span> A single global intercept but group-specific response to <span class="math inline">x</span>.</p>
+<p><strong>Varying intercepts and slopes with correlation.</strong> When both vary, intercept and slope within a group are often correlated — groups with higher baselines may also have higher responses to <span class="math inline">x</span>. Model the group-level parameters as a multivariate normal: <span class="math display">
+\begin{pmatrix} \alpha_j \\ \beta_j \end{pmatrix} \sim \mathcal{N}\!\left(\begin{pmatrix} \mu_\alpha \\ \mu_\beta \end{pmatrix}, \; \Sigma\right), \qquad \Sigma = \begin{pmatrix} \tau_\alpha^2 &amp; \rho \tau_\alpha \tau_\beta \\ \rho \tau_\alpha \tau_\beta &amp; \tau_\beta^2 \end{pmatrix}.
 </span></p>
-<p>Mathematically equivalent, geometrically easier for the sampler. <strong>Always try non-centred reparametrisation if your hierarchical model has high divergences.</strong></p>
+<p>The correlation <span class="math inline">\rho</span> is itself a parameter. Set an <strong>LKJ prior</strong> on the correlation matrix (Lewandowski, Kurowicka, Joe 2009 <em>Journal of Multivariate Analysis</em> 100(9):1989–2001) — the default weakly-informative prior over correlation matrices:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pymc <span class="im">as</span> pm</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Suppose data: x, y, group_idx (0..J-1), J groups</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>J <span class="op">=</span> <span class="dv">20</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> pm.Model() <span class="im">as</span> varying_slopes:</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>    mu_a, mu_b <span class="op">=</span> pm.Normal(<span class="st">"mu_a"</span>, <span class="dv">0</span>, <span class="dv">5</span>), pm.Normal(<span class="st">"mu_b"</span>, <span class="dv">0</span>, <span class="dv">5</span>)</span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a>    sd_a, sd_b <span class="op">=</span> pm.HalfNormal(<span class="st">"sd_a"</span>, <span class="dv">2</span>), pm.HalfNormal(<span class="st">"sd_b"</span>, <span class="dv">2</span>)</span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>    <span class="co"># LKJ prior over 2x2 correlation</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>    chol, corr, sigmas <span class="op">=</span> pm.LKJCholeskyCov(</span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>        <span class="st">"chol_cov"</span>, eta<span class="op">=</span><span class="fl">2.0</span>, n<span class="op">=</span><span class="dv">2</span>, sd_dist<span class="op">=</span>pm.HalfNormal.dist(<span class="fl">2.0</span>)</span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Non-centred: draw standardised MVN, scale by chol</span></span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a>    z <span class="op">=</span> pm.Normal(<span class="st">"z"</span>, <span class="fl">0.0</span>, <span class="fl">1.0</span>, shape<span class="op">=</span>(J, <span class="dv">2</span>))</span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a>    ab <span class="op">=</span> pm.Deterministic(<span class="st">"ab"</span>, pm.math.stack([mu_a, mu_b]) <span class="op">+</span> z <span class="op">@</span> chol.T)</span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>    alpha <span class="op">=</span> ab[:, <span class="dv">0</span>]</span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>    beta  <span class="op">=</span> ab[:, <span class="dv">1</span>]</span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a>    sigma_y <span class="op">=</span> pm.HalfNormal(<span class="st">"sigma_y"</span>, <span class="fl">1.0</span>)</span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a>    y_hat   <span class="op">=</span> alpha[group_idx] <span class="op">+</span> beta[group_idx] <span class="op">*</span> x</span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a>    y_obs   <span class="op">=</span> pm.Normal(<span class="st">"y_obs"</span>, mu<span class="op">=</span>y_hat, sigma<span class="op">=</span>sigma_y, observed<span class="op">=</span>y)</span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a>    trace <span class="op">=</span> pm.sample(<span class="dv">2000</span>, tune<span class="op">=</span><span class="dv">2000</span>, target_accept<span class="op">=</span><span class="fl">0.95</span>, chains<span class="op">=</span><span class="dv">4</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>LKJ with <code>eta=2</code> puts weak mass on extreme correlations, prior-centred on independence. Use <code>eta=1</code> for uniform over correlation matrices, <code>eta &gt; 2</code> to shrink correlations toward zero. McElreath’s <em>Statistical Rethinking</em> ch.&nbsp;14 has the clearest pedagogical treatment.</p>
+</section>
+<section id="priors-on-scale-parameters-the-gelman-recommendations" class="level2">
+<h2 class="anchored" data-anchor-id="priors-on-scale-parameters-the-gelman-recommendations">Priors on scale parameters — the Gelman recommendations</h2>
+<p>The <span class="math inline">\tau</span> and <span class="math inline">\sigma</span> parameters are notoriously tricky. Common failures:</p>
+<ul>
+<li><strong>Improper uniform priors on <span class="math inline">\tau</span></strong> — fit, but bias <span class="math inline">\tau</span> upward (the prior has infinite mass at large <span class="math inline">\tau</span>).</li>
+<li><strong>Inverse-gamma on <span class="math inline">\tau^2</span> with small parameters (e.g., <span class="math inline">\mathrm{IG}(0.001, 0.001)</span>)</strong> — recommended in old BUGS tutorials, catastrophically biased for small <span class="math inline">\tau</span>. Gelman (2006) <em>Bayesian Analysis</em> 1(3):515–534 “Prior distributions for variance parameters in hierarchical models” is the canonical refutation.</li>
+<li><strong>Priors that are too informative</strong> in the “harmless” direction — say, <span class="math inline">\tau \sim \mathrm{HalfNormal}(0.1)</span> when the data supports <span class="math inline">\tau \approx 5</span>. The prior fights the data.</li>
+</ul>
+<p>The <strong>Gelman recommendations</strong> for weakly-informative priors on standard-deviation parameters, in order of preference:</p>
+<ol type="1">
+<li><strong>Half-Normal</strong> <span class="math inline">\tau \sim \mathrm{HalfNormal}(\sigma_0)</span> with <span class="math inline">\sigma_0</span> chosen to put 99% mass below the largest value you think <span class="math inline">\tau</span> could plausibly take. Light tails, concentrates mass near zero but allows larger values with enough data.</li>
+<li><strong>Half-Cauchy</strong> <span class="math inline">\tau \sim \mathrm{HalfCauchy}(\sigma_0)</span> when you want heavier tails — allows <span class="math inline">\tau</span> to be very large if the data demand it. Gelman (2006) originally recommended this; the modern default (Stan best-practices, Betancourt’s guides) has shifted toward Half-Normal for its better geometry.</li>
+<li><strong>Exponential</strong> <span class="math inline">\tau \sim \mathrm{Exponential}(\lambda)</span> with <span class="math inline">\lambda</span> chosen so <span class="math inline">1/\lambda</span> is a reasonable scale. A principled alternative that’s also light-tailed.</li>
+</ol>
+<p>Avoid: improper uniform, inverse-gamma on variance, log-normal with heavy tails.</p>
+<p>For regression coefficients and means: <span class="math inline">\mathcal{N}(0, 1)</span> or <span class="math inline">\mathcal{N}(0, 10)</span> (with the choice of 1 vs 10 depending on whether you’ve standardised the predictors). For Bayesian regression with shrinkage, consider the regularised horseshoe (Piironen &amp; Vehtari 2017 <em>Electronic Journal of Statistics</em> 11(2):5018–5051) or Laplace priors.</p>
+</section>
+<section id="hierarchical-models-are-empirical-bayes-at-the-limit" class="level2">
+<h2 class="anchored" data-anchor-id="hierarchical-models-are-empirical-bayes-at-the-limit">Hierarchical models are empirical Bayes at the limit</h2>
+<p>Empirical Bayes estimates <span class="math inline">\mu, \tau</span> by maximum marginal likelihood — treating the group parameters as nuisance and integrating them out — then plugs point estimates of <span class="math inline">(\hat\mu, \hat\tau)</span> into the group-level posteriors.</p>
+<p>Full Bayesian inference marginalises over <span class="math inline">(\mu, \tau)</span> as well. In the limit of many groups (<span class="math inline">J \to \infty</span>) with informative data, the posterior over <span class="math inline">(\mu, \tau)</span> concentrates and the two approaches agree. With few groups or weak data on the hyperparameters, EB underestimates uncertainty — the plug-in ignores how much we don’t know about <span class="math inline">\tau</span>.</p>
+<p>Practical implication: when <span class="math inline">J</span> is small (say <span class="math inline">J &lt; 20</span>), prefer full Bayes over EB. The extra uncertainty propagated through the hierarchy matters.</p>
+</section>
+<section id="honest-caveats" class="level2">
+<h2 class="anchored" data-anchor-id="honest-caveats">Honest caveats</h2>
+<ul>
+<li><strong>Partial pooling can hurt when the groups are genuinely not exchangeable.</strong> The hierarchical prior assumes <span class="math inline">\theta_j</span> are drawn from a common distribution. If one group is qualitatively different — one store is a factory outlet, the others are retail — shrinking it toward the mean is a modelling error. Fix by giving it a different group indicator or a mixture over group types.</li>
+<li><strong>Prior sensitivity in small-<span class="math inline">J</span> problems.</strong> With 3–5 groups, the posterior over <span class="math inline">\tau</span> can be very sensitive to the choice of prior. Run the fit with 2–3 reasonable priors and report the range. If conclusions change, they aren’t robust.</li>
+<li><strong>The non-centred parameterisation is not always better.</strong> In data-rich regimes (many observations per group, large between-group variance), the centred parameterisation can have fewer divergences. Always inspect the trace and Rhat for both.</li>
+<li><strong><code>pm.sample()</code> defaults change between PyMC versions.</strong> This lecture assumes PyMC <span class="math inline">\ge 5</span>; the NumPyro/BlackJAX JAX samplers (<code>pm.sample(nuts_sampler="numpyro")</code>) are faster but have slightly different diagnostics.</li>
+<li><strong>“Hierarchical” vs “multilevel” vs “mixed effects”</strong> are different names for the same mathematical object with different cultural lineages (statistics, education, epidemiology). The Bayesian framing is cleaner because it treats all parameters uniformly as unknowns to be marginalised over.</li>
+</ul>
+</section>
+<section id="references" class="level2">
+<h2 class="anchored" data-anchor-id="references">References</h2>
+<ul>
+<li><strong>Rubin, Donald B.</strong> “Estimation in parallel randomized experiments.” <em>Journal of Educational Statistics</em> 6(4):377–401, 1981. The 8-schools paper.</li>
+<li><strong>Gelman, Andrew, Carlin, J. B., Stern, H. S., Dunson, D. B., Vehtari, A. &amp; Rubin, D. B.</strong> <em>Bayesian Data Analysis</em> (3rd ed.). CRC Press, 2013. Chapter 5 is the reference for hierarchical models; the 8-schools example is worked end to end.</li>
+<li><strong>Gelman, Andrew &amp; Jennifer Hill.</strong> <em>Data Analysis Using Regression and Multilevel/Hierarchical Models</em>. Cambridge University Press, 2006. The canonical introduction linking frequentist mixed-effects models and Bayesian hierarchical models.</li>
+<li><strong>Gelman, Andrew.</strong> “Prior distributions for variance parameters in hierarchical models.” <em>Bayesian Analysis</em> 1(3):515–534, 2006. The paper that killed the inverse-gamma-on-variance default.</li>
+<li><strong>Betancourt, Michael &amp; Mark Girolami.</strong> “Hamiltonian Monte Carlo for hierarchical models.” arXiv:1312.0906, 2015. The definitive account of the funnel and the non-centred fix.</li>
+<li><strong>McElreath, Richard.</strong> <em>Statistical Rethinking</em> (2nd ed.). CRC Press, 2020. Chapters 13–14 cover hierarchical models and varying slopes with exceptional pedagogical clarity; worked examples in R + Stan and a companion Python port.</li>
+<li><strong>Lewandowski, D., Kurowicka, D. &amp; Joe, H.</strong> “Generating random correlation matrices based on vines and extended onion method.” <em>Journal of Multivariate Analysis</em> 100(9):1989–2001, 2009. The LKJ prior.</li>
+<li><strong>Piironen, Juho &amp; Aki Vehtari.</strong> “Sparsity information and regularization in the horseshoe and other shrinkage priors.” <em>Electronic Journal of Statistics</em> 11(2):5018–5051, 2017. The regularised horseshoe.</li>
+<li><strong>PyMC docs: 8-schools example</strong> <a href="https://www.pymc.io/projects/examples/en/latest/case_studies/hierarchical_partial_pooling.html" class="uri">https://www.pymc.io/projects/examples/en/latest/case_studies/hierarchical_partial_pooling.html</a>.</li>
+</ul>
 </section>
 <section id="next" class="level2">
 <h2 class="anchored" data-anchor-id="next">Next</h2>
-<p>→ <a href="../lectures/05-diagnostics.html">Lecture 5 · Diagnostics and model comparison</a></p>
+<p>→ <a href="../lectures/05-diagnostics.html">Lecture 5 · Diagnostics and model comparison</a> — <span class="math inline">\hat R</span> and ESS done right, divergences and energy diagnostics, posterior predictive checks, and LOO-CV for model comparison.</p>
 
 
 <!-- -->
@@ -1231,79 +1382,223 @@ y_{g,i} \mid \mu_g, \sigma \sim \mathcal{N}(\mu_g, \sigma^2), \qquad \mu_g \mid 
       </a>
   </div>
 </nav><div class="modal fade" id="quarto-embedded-source-code-modal" tabindex="-1" aria-labelledby="quarto-embedded-source-code-modal-label" aria-hidden="true"><div class="modal-dialog modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h5 class="modal-title" id="quarto-embedded-source-code-modal-label">Source Code</h5><button class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><div class="">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" data-shortcodes="false"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="an">title:</span><span class="co"> "4 · Hierarchical models"</span></span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="an">subtitle:</span><span class="co"> "The Bayesian power move — partial pooling, shrinkage, borrowing strength"</span></span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>::: {.callout-warning}</span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="fu">### Status</span></span>
-<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>Draft outline — expanding with 8-schools-style worked example.</span>
-<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>:::</span>
-<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a><span class="fu">## The setup</span></span>
-<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>You have data in groups: students in schools, patients in hospitals, sensors on sites, baseball players on teams. Two naive approaches:</span>
-<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Pool everything**: treat all data as one big group, fit a single model. Loses between-group structure.</span>
-<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Separate models**: fit one model per group. Fails on small groups (overfits within each).</span>
-<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-18"><a href="#cb2-18" aria-hidden="true" tabindex="-1"></a>The Bayesian **hierarchical** model gets the best of both: group-level parameters are drawn from a **population distribution**, which is itself learned from the data. Groups with lots of data are estimated mostly on their own; groups with little data are shrunk toward the population mean.</span>
-<span id="cb2-19"><a href="#cb2-19" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-20"><a href="#cb2-20" aria-hidden="true" tabindex="-1"></a><span class="fu">## A worked structure</span></span>
-<span id="cb2-21"><a href="#cb2-21" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-22"><a href="#cb2-22" aria-hidden="true" tabindex="-1"></a>Suppose for group $g = 1, \ldots, G$ we observe $y_{g,i}$ with group-level mean $\mu_g$:</span>
-<span id="cb2-23"><a href="#cb2-23" aria-hidden="true" tabindex="-1"></a>$$</span>
-<span id="cb2-24"><a href="#cb2-24" aria-hidden="true" tabindex="-1"></a>y_{g,i} \mid \mu_g, \sigma \sim \mathcal{N}(\mu_g, \sigma^2), \qquad \mu_g \mid \mu_\text{pop}, \tau \sim \mathcal{N}(\mu_\text{pop}, \tau^2),</span>
-<span id="cb2-25"><a href="#cb2-25" aria-hidden="true" tabindex="-1"></a>$$</span>
-<span id="cb2-26"><a href="#cb2-26" aria-hidden="true" tabindex="-1"></a>with priors on the hyperparameters $\mu_\text{pop}, \tau, \sigma$.</span>
-<span id="cb2-27"><a href="#cb2-27" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-28"><a href="#cb2-28" aria-hidden="true" tabindex="-1"></a>The $\mu_\text{pop}$ and $\tau$ are **shared across groups**. Small-data groups have posterior $\mu_g$ pulled toward $\mu_\text{pop}$ (shrinkage). Large-data groups stay near their own sample mean (the data dominates).</span>
-<span id="cb2-29"><a href="#cb2-29" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-30"><a href="#cb2-30" aria-hidden="true" tabindex="-1"></a>In PyMC:</span>
-<span id="cb2-31"><a href="#cb2-31" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-32"><a href="#cb2-32" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
-<span id="cb2-33"><a href="#cb2-33" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pymc <span class="im">as</span> pm</span>
-<span id="cb2-34"><a href="#cb2-34" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
-<span id="cb2-35"><a href="#cb2-35" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-36"><a href="#cb2-36" aria-hidden="true" tabindex="-1"></a><span class="co"># Suppose data is (G groups, each with n_g observations)</span></span>
-<span id="cb2-37"><a href="#cb2-37" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> pm.Model() <span class="im">as</span> hierarchical:</span>
-<span id="cb2-38"><a href="#cb2-38" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Hyperpriors (population-level)</span></span>
-<span id="cb2-39"><a href="#cb2-39" aria-hidden="true" tabindex="-1"></a>    mu_pop <span class="op">=</span> pm.Normal(<span class="st">"mu_pop"</span>, mu<span class="op">=</span><span class="dv">0</span>, sigma<span class="op">=</span><span class="dv">10</span>)</span>
-<span id="cb2-40"><a href="#cb2-40" aria-hidden="true" tabindex="-1"></a>    tau <span class="op">=</span> pm.HalfNormal(<span class="st">"tau"</span>, sigma<span class="op">=</span><span class="dv">5</span>)</span>
-<span id="cb2-41"><a href="#cb2-41" aria-hidden="true" tabindex="-1"></a>    sigma <span class="op">=</span> pm.HalfNormal(<span class="st">"sigma"</span>, sigma<span class="op">=</span><span class="dv">5</span>)</span>
-<span id="cb2-42"><a href="#cb2-42" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-43"><a href="#cb2-43" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Group-level effects</span></span>
-<span id="cb2-44"><a href="#cb2-44" aria-hidden="true" tabindex="-1"></a>    mu_g <span class="op">=</span> pm.Normal(<span class="st">"mu_g"</span>, mu<span class="op">=</span>mu_pop, sigma<span class="op">=</span>tau, shape<span class="op">=</span>G)</span>
-<span id="cb2-45"><a href="#cb2-45" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-46"><a href="#cb2-46" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Likelihood</span></span>
-<span id="cb2-47"><a href="#cb2-47" aria-hidden="true" tabindex="-1"></a>    y <span class="op">=</span> pm.Normal(<span class="st">"y"</span>, mu<span class="op">=</span>mu_g[group_idx], sigma<span class="op">=</span>sigma, observed<span class="op">=</span>observations)</span>
-<span id="cb2-48"><a href="#cb2-48" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-49"><a href="#cb2-49" aria-hidden="true" tabindex="-1"></a>    trace <span class="op">=</span> pm.sample(<span class="dv">2000</span>, tune<span class="op">=</span><span class="dv">1000</span>, target_accept<span class="op">=</span><span class="fl">0.95</span>)</span>
-<span id="cb2-50"><a href="#cb2-50" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb2-51"><a href="#cb2-51" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-52"><a href="#cb2-52" aria-hidden="true" tabindex="-1"></a><span class="fu">## Three things hierarchical models buy you</span></span>
-<span id="cb2-53"><a href="#cb2-53" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-54"><a href="#cb2-54" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>**Partial pooling**: estimates for small groups improve (lower variance) at the cost of mild bias toward the population.</span>
-<span id="cb2-55"><a href="#cb2-55" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>**Automatic multi-level uncertainty**: predictions for a *new* group (never seen in training) correctly draw from the hyperparameter posterior.</span>
-<span id="cb2-56"><a href="#cb2-56" aria-hidden="true" tabindex="-1"></a><span class="ss">3. </span>**Interpretable structure**: $\tau$ tells you how much groups differ from each other. If $\tau \to 0$, the groups are identical; if $\tau \to \infty$, they are unrelated.</span>
-<span id="cb2-57"><a href="#cb2-57" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-58"><a href="#cb2-58" aria-hidden="true" tabindex="-1"></a><span class="fu">## The classical textbook example: 8 Schools</span></span>
-<span id="cb2-59"><a href="#cb2-59" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-60"><a href="#cb2-60" aria-hidden="true" tabindex="-1"></a>Gelman's 8-schools example — 8 schools, each with an estimated treatment effect + standard error. A hierarchical model shows that most apparent differences across schools are noise, not real.</span>
-<span id="cb2-61"><a href="#cb2-61" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-62"><a href="#cb2-62" aria-hidden="true" tabindex="-1"></a><span class="fu">## Reparametrisation: non-centred parametrisation</span></span>
-<span id="cb2-63"><a href="#cb2-63" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-64"><a href="#cb2-64" aria-hidden="true" tabindex="-1"></a>Naive hierarchical models often have posterior geometry with "funnels" — tight correlations between $\tau$ and the $\mu_g$ that make NUTS inefficient. Fix by rewriting as a non-centred model:</span>
-<span id="cb2-65"><a href="#cb2-65" aria-hidden="true" tabindex="-1"></a>$$</span>
-<span id="cb2-66"><a href="#cb2-66" aria-hidden="true" tabindex="-1"></a>\mu_g = \mu_\text{pop} + \tau \cdot z_g, \qquad z_g \sim \mathcal{N}(0, 1).</span>
-<span id="cb2-67"><a href="#cb2-67" aria-hidden="true" tabindex="-1"></a>$$</span>
-<span id="cb2-68"><a href="#cb2-68" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-69"><a href="#cb2-69" aria-hidden="true" tabindex="-1"></a>Mathematically equivalent, geometrically easier for the sampler. **Always try non-centred reparametrisation if your hierarchical model has high divergences.**</span>
-<span id="cb2-70"><a href="#cb2-70" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-71"><a href="#cb2-71" aria-hidden="true" tabindex="-1"></a><span class="fu">## Next</span></span>
-<span id="cb2-72"><a href="#cb2-72" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-73"><a href="#cb2-73" aria-hidden="true" tabindex="-1"></a>→ <span class="co">[</span><span class="ot">Lecture 5 · Diagnostics and model comparison</span><span class="co">](05-diagnostics.qmd)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4" data-shortcodes="false"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="an">title:</span><span class="co"> "4 · Hierarchical models"</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="an">subtitle:</span><span class="co"> "Partial pooling, shrinkage, and the 8-schools example that teaches most of Bayesian multilevel modelling"</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="an">description:</span><span class="co"> "The no-pooling / complete-pooling / partial-pooling trichotomy, the 8 schools canonical example, varying intercepts and slopes, non-centred reparameterisation for HMC, and weakly-informative priors on scale parameters."</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="fu">## What you'll get from this lecture</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>By the end of this page you'll be able to:</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Place any grouped-data problem on the no-pooling / complete-pooling / partial-pooling axis, and defend which one your problem needs.</span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Fit the 8-schools model from Rubin (1981) in PyMC, interpret the posterior shrinkage, and relate it to empirical-Bayes estimation.</span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Extend the hierarchical pattern to regression with varying intercepts and varying slopes, including the correlation between the two.</span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Diagnose the funnel pathology in hierarchical HMC fits and rewrite the model in non-centred form to fix divergent transitions.</span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a><span class="fu">## The no-pooling / complete-pooling trichotomy</span></span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>You have data organised in $J$ groups: students in schools, patients in hospitals, sensors on devices, products in categories. For each group $j$ you observe $n_j$ data points and want to estimate some parameter $\theta_j$ — a mean, a treatment effect, a regression coefficient.</span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a>Three options:</span>
+<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a>**Complete pooling.** Ignore the groups. Fit one global $\theta$ to all the data:</span>
+<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb4-24"><a href="#cb4-24" aria-hidden="true" tabindex="-1"></a>y_{j,i} \sim p(y \mid \theta), \qquad \theta \sim p(\theta).</span>
+<span id="cb4-25"><a href="#cb4-25" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb4-26"><a href="#cb4-26" aria-hidden="true" tabindex="-1"></a>Maximum information, minimum flexibility. Correct if the groups are genuinely identical — and wrong, usually by a lot, otherwise. Information from groups with large $n_j$ swamps information from groups with small $n_j$.</span>
+<span id="cb4-27"><a href="#cb4-27" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-28"><a href="#cb4-28" aria-hidden="true" tabindex="-1"></a>**No pooling.** Fit $J$ independent models, one per group:</span>
+<span id="cb4-29"><a href="#cb4-29" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb4-30"><a href="#cb4-30" aria-hidden="true" tabindex="-1"></a>y_{j,i} \sim p(y \mid \theta_j), \qquad \theta_j \sim p(\theta), \; \text{independent across } j.</span>
+<span id="cb4-31"><a href="#cb4-31" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb4-32"><a href="#cb4-32" aria-hidden="true" tabindex="-1"></a>Maximum flexibility, minimum information-sharing. Each small group is estimated from its own (small) data — the small-$n_j$ estimates are noisy and often extreme. The classical "law of small numbers" problem: in a kidney-cancer-rate map coloured by county, the counties with the highest and the lowest rates are both small, rural, and dominated by sampling variance (see Gelman et al. 2008 "All Maps of Parameter Estimates Are Misleading").</span>
+<span id="cb4-33"><a href="#cb4-33" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-34"><a href="#cb4-34" aria-hidden="true" tabindex="-1"></a>**Partial pooling (hierarchical).** The group-level parameters are drawn from a *population distribution*, itself learned from the data:</span>
+<span id="cb4-35"><a href="#cb4-35" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb4-36"><a href="#cb4-36" aria-hidden="true" tabindex="-1"></a>y_{j,i} \mid \theta_j \sim p(y \mid \theta_j), \qquad \theta_j \mid \mu, \tau \sim p(\theta \mid \mu, \tau), \qquad \mu, \tau \sim p(\mu, \tau).</span>
+<span id="cb4-37"><a href="#cb4-37" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb4-38"><a href="#cb4-38" aria-hidden="true" tabindex="-1"></a>The posterior for each $\theta_j$ is a *compromise* between the group's own data and the overall population. Groups with lots of data stay near their sample estimate; groups with little data are shrunk toward the population mean. The amount of shrinkage is *learned* — it depends on how similar the groups actually are.</span>
+<span id="cb4-39"><a href="#cb4-39" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-40"><a href="#cb4-40" aria-hidden="true" tabindex="-1"></a>Partial pooling dominates on almost every problem with grouped data. The reason, in two slogans: *you have more data than the smallest group has*, and *groups are informative about one another*. Ignoring either slogan costs you.</span>
+<span id="cb4-41"><a href="#cb4-41" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-42"><a href="#cb4-42" aria-hidden="true" tabindex="-1"></a><span class="fu">## The 8-schools example</span></span>
+<span id="cb4-43"><a href="#cb4-43" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-44"><a href="#cb4-44" aria-hidden="true" tabindex="-1"></a>Rubin (1981) "Estimation in parallel randomized experiments" *Journal of Educational Statistics* 6(4):377–401 reported results from 8 parallel SAT-coaching experiments at 8 schools. Each school had its own estimate $y_j$ of the treatment effect and its own standard error $\sigma_j$ (large enough samples that $\sigma_j$ is treated as known):</span>
+<span id="cb4-45"><a href="#cb4-45" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-46"><a href="#cb4-46" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> School <span class="pp">|</span> $y_j$ (effect estimate) <span class="pp">|</span> $\sigma_j$ (SE) <span class="pp">|</span></span>
+<span id="cb4-47"><a href="#cb4-47" aria-hidden="true" tabindex="-1"></a><span class="pp">|---|---|---|</span></span>
+<span id="cb4-48"><a href="#cb4-48" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> A <span class="pp">|</span> 28 <span class="pp">|</span> 15 <span class="pp">|</span></span>
+<span id="cb4-49"><a href="#cb4-49" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> B <span class="pp">|</span> 8 <span class="pp">|</span> 10 <span class="pp">|</span></span>
+<span id="cb4-50"><a href="#cb4-50" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> C <span class="pp">|</span> -3 <span class="pp">|</span> 16 <span class="pp">|</span></span>
+<span id="cb4-51"><a href="#cb4-51" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> D <span class="pp">|</span> 7 <span class="pp">|</span> 11 <span class="pp">|</span></span>
+<span id="cb4-52"><a href="#cb4-52" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> E <span class="pp">|</span> -1 <span class="pp">|</span> 9 <span class="pp">|</span></span>
+<span id="cb4-53"><a href="#cb4-53" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> F <span class="pp">|</span> 1 <span class="pp">|</span> 11 <span class="pp">|</span></span>
+<span id="cb4-54"><a href="#cb4-54" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> G <span class="pp">|</span> 18 <span class="pp">|</span> 10 <span class="pp">|</span></span>
+<span id="cb4-55"><a href="#cb4-55" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> H <span class="pp">|</span> 12 <span class="pp">|</span> 18 <span class="pp">|</span></span>
+<span id="cb4-56"><a href="#cb4-56" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-57"><a href="#cb4-57" aria-hidden="true" tabindex="-1"></a>The naive no-pooling estimate says school A had a +28-point effect and school C had a −3 effect. Are the schools really that different, or is most of the spread sampling noise?</span>
+<span id="cb4-58"><a href="#cb4-58" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-59"><a href="#cb4-59" aria-hidden="true" tabindex="-1"></a>The hierarchical model:</span>
+<span id="cb4-60"><a href="#cb4-60" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb4-61"><a href="#cb4-61" aria-hidden="true" tabindex="-1"></a>y_j \mid \theta_j \sim \mathcal{N}(\theta_j, \sigma_j^2), \qquad \theta_j \mid \mu, \tau \sim \mathcal{N}(\mu, \tau^2),</span>
+<span id="cb4-62"><a href="#cb4-62" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb4-63"><a href="#cb4-63" aria-hidden="true" tabindex="-1"></a>with weakly-informative priors $\mu \sim \mathcal{N}(0, 10^2)$ and $\tau \sim \mathrm{HalfNormal}(10)$. Here $\sigma_j$ is given (we trust the school-level standard errors); $\mu$ and $\tau$ are the population mean and between-school standard deviation.</span>
+<span id="cb4-64"><a href="#cb4-64" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-65"><a href="#cb4-65" aria-hidden="true" tabindex="-1"></a>**Centred parameterisation** — the direct transcription of the math:</span>
+<span id="cb4-66"><a href="#cb4-66" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-67"><a href="#cb4-67" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
+<span id="cb4-68"><a href="#cb4-68" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb4-69"><a href="#cb4-69" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pymc <span class="im">as</span> pm</span>
+<span id="cb4-70"><a href="#cb4-70" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> arviz <span class="im">as</span> az</span>
+<span id="cb4-71"><a href="#cb4-71" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-72"><a href="#cb4-72" aria-hidden="true" tabindex="-1"></a>y_obs  <span class="op">=</span> np.array([<span class="dv">28</span>,  <span class="dv">8</span>, <span class="op">-</span><span class="dv">3</span>, <span class="dv">7</span>, <span class="op">-</span><span class="dv">1</span>,  <span class="dv">1</span>, <span class="dv">18</span>, <span class="dv">12</span>])</span>
+<span id="cb4-73"><a href="#cb4-73" aria-hidden="true" tabindex="-1"></a>sigma  <span class="op">=</span> np.array([<span class="dv">15</span>, <span class="dv">10</span>, <span class="dv">16</span>, <span class="dv">11</span>, <span class="dv">9</span>, <span class="dv">11</span>, <span class="dv">10</span>, <span class="dv">18</span>])</span>
+<span id="cb4-74"><a href="#cb4-74" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-75"><a href="#cb4-75" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> pm.Model() <span class="im">as</span> eight_schools_centered:</span>
+<span id="cb4-76"><a href="#cb4-76" aria-hidden="true" tabindex="-1"></a>    mu    <span class="op">=</span> pm.Normal(<span class="st">"mu"</span>, mu<span class="op">=</span><span class="dv">0</span>, sigma<span class="op">=</span><span class="dv">10</span>)</span>
+<span id="cb4-77"><a href="#cb4-77" aria-hidden="true" tabindex="-1"></a>    tau   <span class="op">=</span> pm.HalfNormal(<span class="st">"tau"</span>, sigma<span class="op">=</span><span class="dv">10</span>)</span>
+<span id="cb4-78"><a href="#cb4-78" aria-hidden="true" tabindex="-1"></a>    theta <span class="op">=</span> pm.Normal(<span class="st">"theta"</span>, mu<span class="op">=</span>mu, sigma<span class="op">=</span>tau, shape<span class="op">=</span><span class="dv">8</span>)</span>
+<span id="cb4-79"><a href="#cb4-79" aria-hidden="true" tabindex="-1"></a>    y     <span class="op">=</span> pm.Normal(<span class="st">"y"</span>, mu<span class="op">=</span>theta, sigma<span class="op">=</span>sigma, observed<span class="op">=</span>y_obs)</span>
+<span id="cb4-80"><a href="#cb4-80" aria-hidden="true" tabindex="-1"></a>    trace_c <span class="op">=</span> pm.sample(<span class="dv">2000</span>, tune<span class="op">=</span><span class="dv">2000</span>, target_accept<span class="op">=</span><span class="fl">0.95</span>,</span>
+<span id="cb4-81"><a href="#cb4-81" aria-hidden="true" tabindex="-1"></a>                        chains<span class="op">=</span><span class="dv">4</span>, random_seed<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb4-82"><a href="#cb4-82" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-83"><a href="#cb4-83" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(az.summary(trace_c, var_names<span class="op">=</span>[<span class="st">"mu"</span>, <span class="st">"tau"</span>, <span class="st">"theta"</span>]))</span>
+<span id="cb4-84"><a href="#cb4-84" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb4-85"><a href="#cb4-85" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-86"><a href="#cb4-86" aria-hidden="true" tabindex="-1"></a>Fitting this gives posterior means for the $\theta_j$ that are **pulled toward each other** compared with the raw $y_j$. School A's estimate drops from 28 toward roughly $11$–$14$; school C's rises from $-3$ toward $3$–$7$. The data don't support treating the schools as that different — $\tau$'s posterior is diffuse and includes 0 with substantial mass. The honest reading: "the treatment works on average with modest variation across schools, and most of the apparent variation in $y_j$ is sampling noise."</span>
+<span id="cb4-87"><a href="#cb4-87" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-88"><a href="#cb4-88" aria-hidden="true" tabindex="-1"></a>This is **partial pooling in action**. Shrinkage toward the pooled mean is proportional to each school's $\sigma_j$ (noisy schools get pulled more) and inversely proportional to $\tau$ (more between-school variability means less shrinkage).</span>
+<span id="cb4-89"><a href="#cb4-89" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-90"><a href="#cb4-90" aria-hidden="true" tabindex="-1"></a><span class="fu">## The funnel: why the centred model struggles</span></span>
+<span id="cb4-91"><a href="#cb4-91" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-92"><a href="#cb4-92" aria-hidden="true" tabindex="-1"></a>If you run the code above you will almost certainly see divergent transitions — HMC's warning that the sampler couldn't accurately integrate the trajectory. The reason is **Neal's funnel** (Neal 2003 "Slice sampling" *Annals of Statistics* 31(3):705–767; Betancourt &amp; Girolami 2015 "Hamiltonian Monte Carlo for Hierarchical Models" arXiv:1312.0906).</span>
+<span id="cb4-93"><a href="#cb4-93" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-94"><a href="#cb4-94" aria-hidden="true" tabindex="-1"></a>Plot $\log \tau$ against any $\theta_j$ from the posterior. You'll see a funnel shape: when $\tau$ is small, the $\theta_j$ cluster tightly around $\mu$; when $\tau$ is large, they're spread wide. The posterior geometry has a narrow neck at small $\tau$ that HMC can't traverse — the step size that works at the wide base of the funnel is too large for the neck.</span>
+<span id="cb4-95"><a href="#cb4-95" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-96"><a href="#cb4-96" aria-hidden="true" tabindex="-1"></a>**Non-centred parameterisation** fixes this. Reparametrise the group-level effect as a standardised normal multiplied by $\tau$ and shifted by $\mu$:</span>
+<span id="cb4-97"><a href="#cb4-97" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb4-98"><a href="#cb4-98" aria-hidden="true" tabindex="-1"></a>\theta_j = \mu + \tau \cdot \tilde\theta_j, \qquad \tilde\theta_j \sim \mathcal{N}(0, 1).</span>
+<span id="cb4-99"><a href="#cb4-99" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb4-100"><a href="#cb4-100" aria-hidden="true" tabindex="-1"></a>Mathematically equivalent — the implied prior on $\theta_j$ is still $\mathcal{N}(\mu, \tau^2)$. Geometrically, the sampler now works in $(\mu, \tau, \tilde\theta)$-space where the components are *a priori* uncoupled, and the funnel disappears.</span>
+<span id="cb4-101"><a href="#cb4-101" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-102"><a href="#cb4-102" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
+<span id="cb4-103"><a href="#cb4-103" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> pm.Model() <span class="im">as</span> eight_schools_noncentered:</span>
+<span id="cb4-104"><a href="#cb4-104" aria-hidden="true" tabindex="-1"></a>    mu        <span class="op">=</span> pm.Normal(<span class="st">"mu"</span>, mu<span class="op">=</span><span class="dv">0</span>, sigma<span class="op">=</span><span class="dv">10</span>)</span>
+<span id="cb4-105"><a href="#cb4-105" aria-hidden="true" tabindex="-1"></a>    tau       <span class="op">=</span> pm.HalfNormal(<span class="st">"tau"</span>, sigma<span class="op">=</span><span class="dv">10</span>)</span>
+<span id="cb4-106"><a href="#cb4-106" aria-hidden="true" tabindex="-1"></a>    theta_raw <span class="op">=</span> pm.Normal(<span class="st">"theta_raw"</span>, mu<span class="op">=</span><span class="dv">0</span>, sigma<span class="op">=</span><span class="dv">1</span>, shape<span class="op">=</span><span class="dv">8</span>)</span>
+<span id="cb4-107"><a href="#cb4-107" aria-hidden="true" tabindex="-1"></a>    theta     <span class="op">=</span> pm.Deterministic(<span class="st">"theta"</span>, mu <span class="op">+</span> tau <span class="op">*</span> theta_raw)</span>
+<span id="cb4-108"><a href="#cb4-108" aria-hidden="true" tabindex="-1"></a>    y         <span class="op">=</span> pm.Normal(<span class="st">"y"</span>, mu<span class="op">=</span>theta, sigma<span class="op">=</span>sigma, observed<span class="op">=</span>y_obs)</span>
+<span id="cb4-109"><a href="#cb4-109" aria-hidden="true" tabindex="-1"></a>    trace_nc  <span class="op">=</span> pm.sample(<span class="dv">2000</span>, tune<span class="op">=</span><span class="dv">2000</span>, target_accept<span class="op">=</span><span class="fl">0.95</span>,</span>
+<span id="cb4-110"><a href="#cb4-110" aria-hidden="true" tabindex="-1"></a>                          chains<span class="op">=</span><span class="dv">4</span>, random_seed<span class="op">=</span><span class="dv">0</span>)</span>
+<span id="cb4-111"><a href="#cb4-111" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb4-112"><a href="#cb4-112" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-113"><a href="#cb4-113" aria-hidden="true" tabindex="-1"></a>On the same data, same priors, same sampler settings, the non-centred version typically produces zero divergences and effective sample sizes several times higher. **Always try the non-centred parameterisation first on any hierarchical model where between-group variability may be small.**</span>
+<span id="cb4-114"><a href="#cb4-114" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-115"><a href="#cb4-115" aria-hidden="true" tabindex="-1"></a>When should the centred parameterisation beat the non-centred? When the posterior is strongly data-driven — many observations per group, so $\tau$ is confidently large. The funnel neck lives where $\tau$ is small; if the data refute that, the centred parameterisation is fine. Betancourt &amp; Girolami (2015) and Papaspiliopoulos, Roberts, Sköld (2007) have the full analysis. In practice: default to non-centred, switch to centred only if you see worse sampling.</span>
+<span id="cb4-116"><a href="#cb4-116" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-117"><a href="#cb4-117" aria-hidden="true" tabindex="-1"></a><span class="fu">## Hierarchical regression: varying intercepts and slopes</span></span>
+<span id="cb4-118"><a href="#cb4-118" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-119"><a href="#cb4-119" aria-hidden="true" tabindex="-1"></a>Generalising beyond group-level means: in a regression context with predictors $x$ and groups $j$, you can let the intercept or the slope (or both) vary by group.</span>
+<span id="cb4-120"><a href="#cb4-120" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-121"><a href="#cb4-121" aria-hidden="true" tabindex="-1"></a>**Varying intercepts** (random effects on intercept):</span>
+<span id="cb4-122"><a href="#cb4-122" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb4-123"><a href="#cb4-123" aria-hidden="true" tabindex="-1"></a>y_{j,i} = \alpha_j + \beta x_{j,i} + \varepsilon_{j,i}, \qquad \alpha_j \sim \mathcal{N}(\mu_\alpha, \tau_\alpha^2).</span>
+<span id="cb4-124"><a href="#cb4-124" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb4-125"><a href="#cb4-125" aria-hidden="true" tabindex="-1"></a>A single global slope $\beta$ but a group-specific baseline. This is what frequentists call a "random intercept model" — equivalent in the Bayesian framing with partial pooling on $\alpha_j$.</span>
+<span id="cb4-126"><a href="#cb4-126" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-127"><a href="#cb4-127" aria-hidden="true" tabindex="-1"></a>**Varying slopes** (random effects on slope):</span>
+<span id="cb4-128"><a href="#cb4-128" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb4-129"><a href="#cb4-129" aria-hidden="true" tabindex="-1"></a>y_{j,i} = \alpha + \beta_j x_{j,i} + \varepsilon_{j,i}, \qquad \beta_j \sim \mathcal{N}(\mu_\beta, \tau_\beta^2).</span>
+<span id="cb4-130"><a href="#cb4-130" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb4-131"><a href="#cb4-131" aria-hidden="true" tabindex="-1"></a>A single global intercept but group-specific response to $x$.</span>
+<span id="cb4-132"><a href="#cb4-132" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-133"><a href="#cb4-133" aria-hidden="true" tabindex="-1"></a>**Varying intercepts and slopes with correlation.** When both vary, intercept and slope within a group are often correlated — groups with higher baselines may also have higher responses to $x$. Model the group-level parameters as a multivariate normal:</span>
+<span id="cb4-134"><a href="#cb4-134" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb4-135"><a href="#cb4-135" aria-hidden="true" tabindex="-1"></a>\begin{pmatrix} \alpha_j <span class="sc">\\</span> \beta_j \end{pmatrix} \sim \mathcal{N}<span class="sc">\!</span>\left(\begin{pmatrix} \mu_\alpha <span class="sc">\\</span> \mu_\beta \end{pmatrix}, \; \Sigma\right), \qquad \Sigma = \begin{pmatrix} \tau_\alpha^2 &amp; \rho \tau_\alpha \tau_\beta <span class="sc">\\</span> \rho \tau_\alpha \tau_\beta &amp; \tau_\beta^2 \end{pmatrix}.</span>
+<span id="cb4-136"><a href="#cb4-136" aria-hidden="true" tabindex="-1"></a>$$</span>
+<span id="cb4-137"><a href="#cb4-137" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-138"><a href="#cb4-138" aria-hidden="true" tabindex="-1"></a>The correlation $\rho$ is itself a parameter. Set an **LKJ prior** on the correlation matrix (Lewandowski, Kurowicka, Joe 2009 *Journal of Multivariate Analysis* 100(9):1989–2001) — the default weakly-informative prior over correlation matrices:</span>
+<span id="cb4-139"><a href="#cb4-139" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-140"><a href="#cb4-140" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
+<span id="cb4-141"><a href="#cb4-141" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb4-142"><a href="#cb4-142" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pymc <span class="im">as</span> pm</span>
+<span id="cb4-143"><a href="#cb4-143" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-144"><a href="#cb4-144" aria-hidden="true" tabindex="-1"></a><span class="co"># Suppose data: x, y, group_idx (0..J-1), J groups</span></span>
+<span id="cb4-145"><a href="#cb4-145" aria-hidden="true" tabindex="-1"></a>J <span class="op">=</span> <span class="dv">20</span></span>
+<span id="cb4-146"><a href="#cb4-146" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> pm.Model() <span class="im">as</span> varying_slopes:</span>
+<span id="cb4-147"><a href="#cb4-147" aria-hidden="true" tabindex="-1"></a>    mu_a, mu_b <span class="op">=</span> pm.Normal(<span class="st">"mu_a"</span>, <span class="dv">0</span>, <span class="dv">5</span>), pm.Normal(<span class="st">"mu_b"</span>, <span class="dv">0</span>, <span class="dv">5</span>)</span>
+<span id="cb4-148"><a href="#cb4-148" aria-hidden="true" tabindex="-1"></a>    sd_a, sd_b <span class="op">=</span> pm.HalfNormal(<span class="st">"sd_a"</span>, <span class="dv">2</span>), pm.HalfNormal(<span class="st">"sd_b"</span>, <span class="dv">2</span>)</span>
+<span id="cb4-149"><a href="#cb4-149" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-150"><a href="#cb4-150" aria-hidden="true" tabindex="-1"></a>    <span class="co"># LKJ prior over 2x2 correlation</span></span>
+<span id="cb4-151"><a href="#cb4-151" aria-hidden="true" tabindex="-1"></a>    chol, corr, sigmas <span class="op">=</span> pm.LKJCholeskyCov(</span>
+<span id="cb4-152"><a href="#cb4-152" aria-hidden="true" tabindex="-1"></a>        <span class="st">"chol_cov"</span>, eta<span class="op">=</span><span class="fl">2.0</span>, n<span class="op">=</span><span class="dv">2</span>, sd_dist<span class="op">=</span>pm.HalfNormal.dist(<span class="fl">2.0</span>)</span>
+<span id="cb4-153"><a href="#cb4-153" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb4-154"><a href="#cb4-154" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Non-centred: draw standardised MVN, scale by chol</span></span>
+<span id="cb4-155"><a href="#cb4-155" aria-hidden="true" tabindex="-1"></a>    z <span class="op">=</span> pm.Normal(<span class="st">"z"</span>, <span class="fl">0.0</span>, <span class="fl">1.0</span>, shape<span class="op">=</span>(J, <span class="dv">2</span>))</span>
+<span id="cb4-156"><a href="#cb4-156" aria-hidden="true" tabindex="-1"></a>    ab <span class="op">=</span> pm.Deterministic(<span class="st">"ab"</span>, pm.math.stack([mu_a, mu_b]) <span class="op">+</span> z <span class="op">@</span> chol.T)</span>
+<span id="cb4-157"><a href="#cb4-157" aria-hidden="true" tabindex="-1"></a>    alpha <span class="op">=</span> ab[:, <span class="dv">0</span>]</span>
+<span id="cb4-158"><a href="#cb4-158" aria-hidden="true" tabindex="-1"></a>    beta  <span class="op">=</span> ab[:, <span class="dv">1</span>]</span>
+<span id="cb4-159"><a href="#cb4-159" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-160"><a href="#cb4-160" aria-hidden="true" tabindex="-1"></a>    sigma_y <span class="op">=</span> pm.HalfNormal(<span class="st">"sigma_y"</span>, <span class="fl">1.0</span>)</span>
+<span id="cb4-161"><a href="#cb4-161" aria-hidden="true" tabindex="-1"></a>    y_hat   <span class="op">=</span> alpha[group_idx] <span class="op">+</span> beta[group_idx] <span class="op">*</span> x</span>
+<span id="cb4-162"><a href="#cb4-162" aria-hidden="true" tabindex="-1"></a>    y_obs   <span class="op">=</span> pm.Normal(<span class="st">"y_obs"</span>, mu<span class="op">=</span>y_hat, sigma<span class="op">=</span>sigma_y, observed<span class="op">=</span>y)</span>
+<span id="cb4-163"><a href="#cb4-163" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-164"><a href="#cb4-164" aria-hidden="true" tabindex="-1"></a>    trace <span class="op">=</span> pm.sample(<span class="dv">2000</span>, tune<span class="op">=</span><span class="dv">2000</span>, target_accept<span class="op">=</span><span class="fl">0.95</span>, chains<span class="op">=</span><span class="dv">4</span>)</span>
+<span id="cb4-165"><a href="#cb4-165" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb4-166"><a href="#cb4-166" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-167"><a href="#cb4-167" aria-hidden="true" tabindex="-1"></a>LKJ with <span class="in">`eta=2`</span> puts weak mass on extreme correlations, prior-centred on independence. Use <span class="in">`eta=1`</span> for uniform over correlation matrices, <span class="in">`eta &gt; 2`</span> to shrink correlations toward zero. McElreath's *Statistical Rethinking* ch. 14 has the clearest pedagogical treatment.</span>
+<span id="cb4-168"><a href="#cb4-168" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-169"><a href="#cb4-169" aria-hidden="true" tabindex="-1"></a><span class="fu">## Priors on scale parameters — the Gelman recommendations</span></span>
+<span id="cb4-170"><a href="#cb4-170" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-171"><a href="#cb4-171" aria-hidden="true" tabindex="-1"></a>The $\tau$ and $\sigma$ parameters are notoriously tricky. Common failures:</span>
+<span id="cb4-172"><a href="#cb4-172" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-173"><a href="#cb4-173" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Improper uniform priors on $\tau$** — fit, but bias $\tau$ upward (the prior has infinite mass at large $\tau$).</span>
+<span id="cb4-174"><a href="#cb4-174" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Inverse-gamma on $\tau^2$ with small parameters (e.g., $\mathrm{IG}(0.001, 0.001)$)** — recommended in old BUGS tutorials, catastrophically biased for small $\tau$. Gelman (2006) *Bayesian Analysis* 1(3):515–534 "Prior distributions for variance parameters in hierarchical models" is the canonical refutation.</span>
+<span id="cb4-175"><a href="#cb4-175" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Priors that are too informative** in the "harmless" direction — say, $\tau \sim \mathrm{HalfNormal}(0.1)$ when the data supports $\tau \approx 5$. The prior fights the data.</span>
+<span id="cb4-176"><a href="#cb4-176" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-177"><a href="#cb4-177" aria-hidden="true" tabindex="-1"></a>The **Gelman recommendations** for weakly-informative priors on standard-deviation parameters, in order of preference:</span>
+<span id="cb4-178"><a href="#cb4-178" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-179"><a href="#cb4-179" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>**Half-Normal** $\tau \sim \mathrm{HalfNormal}(\sigma_0)$ with $\sigma_0$ chosen to put 99% mass below the largest value you think $\tau$ could plausibly take. Light tails, concentrates mass near zero but allows larger values with enough data.</span>
+<span id="cb4-180"><a href="#cb4-180" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>**Half-Cauchy** $\tau \sim \mathrm{HalfCauchy}(\sigma_0)$ when you want heavier tails — allows $\tau$ to be very large if the data demand it. Gelman (2006) originally recommended this; the modern default (Stan best-practices, Betancourt's guides) has shifted toward Half-Normal for its better geometry.</span>
+<span id="cb4-181"><a href="#cb4-181" aria-hidden="true" tabindex="-1"></a><span class="ss">3. </span>**Exponential** $\tau \sim \mathrm{Exponential}(\lambda)$ with $\lambda$ chosen so $1/\lambda$ is a reasonable scale. A principled alternative that's also light-tailed.</span>
+<span id="cb4-182"><a href="#cb4-182" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-183"><a href="#cb4-183" aria-hidden="true" tabindex="-1"></a>Avoid: improper uniform, inverse-gamma on variance, log-normal with heavy tails.</span>
+<span id="cb4-184"><a href="#cb4-184" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-185"><a href="#cb4-185" aria-hidden="true" tabindex="-1"></a>For regression coefficients and means: $\mathcal{N}(0, 1)$ or $\mathcal{N}(0, 10)$ (with the choice of 1 vs 10 depending on whether you've standardised the predictors). For Bayesian regression with shrinkage, consider the regularised horseshoe (Piironen &amp; Vehtari 2017 *Electronic Journal of Statistics* 11(2):5018–5051) or Laplace priors.</span>
+<span id="cb4-186"><a href="#cb4-186" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-187"><a href="#cb4-187" aria-hidden="true" tabindex="-1"></a><span class="fu">## Hierarchical models are empirical Bayes at the limit</span></span>
+<span id="cb4-188"><a href="#cb4-188" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-189"><a href="#cb4-189" aria-hidden="true" tabindex="-1"></a>Empirical Bayes estimates $\mu, \tau$ by maximum marginal likelihood — treating the group parameters as nuisance and integrating them out — then plugs point estimates of $(\hat\mu, \hat\tau)$ into the group-level posteriors.</span>
+<span id="cb4-190"><a href="#cb4-190" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-191"><a href="#cb4-191" aria-hidden="true" tabindex="-1"></a>Full Bayesian inference marginalises over $(\mu, \tau)$ as well. In the limit of many groups ($J \to \infty$) with informative data, the posterior over $(\mu, \tau)$ concentrates and the two approaches agree. With few groups or weak data on the hyperparameters, EB underestimates uncertainty — the plug-in ignores how much we don't know about $\tau$.</span>
+<span id="cb4-192"><a href="#cb4-192" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-193"><a href="#cb4-193" aria-hidden="true" tabindex="-1"></a>Practical implication: when $J$ is small (say $J &lt; 20$), prefer full Bayes over EB. The extra uncertainty propagated through the hierarchy matters.</span>
+<span id="cb4-194"><a href="#cb4-194" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-195"><a href="#cb4-195" aria-hidden="true" tabindex="-1"></a><span class="fu">## Honest caveats</span></span>
+<span id="cb4-196"><a href="#cb4-196" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-197"><a href="#cb4-197" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Partial pooling can hurt when the groups are genuinely not exchangeable.** The hierarchical prior assumes $\theta_j$ are drawn from a common distribution. If one group is qualitatively different — one store is a factory outlet, the others are retail — shrinking it toward the mean is a modelling error. Fix by giving it a different group indicator or a mixture over group types.</span>
+<span id="cb4-198"><a href="#cb4-198" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Prior sensitivity in small-$J$ problems.** With 3–5 groups, the posterior over $\tau$ can be very sensitive to the choice of prior. Run the fit with 2–3 reasonable priors and report the range. If conclusions change, they aren't robust.</span>
+<span id="cb4-199"><a href="#cb4-199" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**The non-centred parameterisation is not always better.** In data-rich regimes (many observations per group, large between-group variance), the centred parameterisation can have fewer divergences. Always inspect the trace and Rhat for both.</span>
+<span id="cb4-200"><a href="#cb4-200" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**`pm.sample()` defaults change between PyMC versions.** This lecture assumes PyMC $\ge 5$; the NumPyro/BlackJAX JAX samplers (<span class="in">`pm.sample(nuts_sampler="numpyro")`</span>) are faster but have slightly different diagnostics.</span>
+<span id="cb4-201"><a href="#cb4-201" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**"Hierarchical" vs "multilevel" vs "mixed effects"** are different names for the same mathematical object with different cultural lineages (statistics, education, epidemiology). The Bayesian framing is cleaner because it treats all parameters uniformly as unknowns to be marginalised over.</span>
+<span id="cb4-202"><a href="#cb4-202" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-203"><a href="#cb4-203" aria-hidden="true" tabindex="-1"></a><span class="fu">## References</span></span>
+<span id="cb4-204"><a href="#cb4-204" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-205"><a href="#cb4-205" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Rubin, Donald B.** "Estimation in parallel randomized experiments." *Journal of Educational Statistics* 6(4):377–401, 1981. The 8-schools paper.</span>
+<span id="cb4-206"><a href="#cb4-206" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Gelman, Andrew, Carlin, J. B., Stern, H. S., Dunson, D. B., Vehtari, A. &amp; Rubin, D. B.** *Bayesian Data Analysis* (3rd ed.). CRC Press, 2013. Chapter 5 is the reference for hierarchical models; the 8-schools example is worked end to end.</span>
+<span id="cb4-207"><a href="#cb4-207" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Gelman, Andrew &amp; Jennifer Hill.** *Data Analysis Using Regression and Multilevel/Hierarchical Models*. Cambridge University Press, 2006. The canonical introduction linking frequentist mixed-effects models and Bayesian hierarchical models.</span>
+<span id="cb4-208"><a href="#cb4-208" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Gelman, Andrew.** "Prior distributions for variance parameters in hierarchical models." *Bayesian Analysis* 1(3):515–534, 2006. The paper that killed the inverse-gamma-on-variance default.</span>
+<span id="cb4-209"><a href="#cb4-209" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Betancourt, Michael &amp; Mark Girolami.** "Hamiltonian Monte Carlo for hierarchical models." arXiv:1312.0906, 2015. The definitive account of the funnel and the non-centred fix.</span>
+<span id="cb4-210"><a href="#cb4-210" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**McElreath, Richard.** *Statistical Rethinking* (2nd ed.). CRC Press, 2020. Chapters 13–14 cover hierarchical models and varying slopes with exceptional pedagogical clarity; worked examples in R + Stan and a companion Python port.</span>
+<span id="cb4-211"><a href="#cb4-211" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Lewandowski, D., Kurowicka, D. &amp; Joe, H.** "Generating random correlation matrices based on vines and extended onion method." *Journal of Multivariate Analysis* 100(9):1989–2001, 2009. The LKJ prior.</span>
+<span id="cb4-212"><a href="#cb4-212" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Piironen, Juho &amp; Aki Vehtari.** "Sparsity information and regularization in the horseshoe and other shrinkage priors." *Electronic Journal of Statistics* 11(2):5018–5051, 2017. The regularised horseshoe.</span>
+<span id="cb4-213"><a href="#cb4-213" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**PyMC docs: 8-schools example** <span class="ot">&lt;https://www.pymc.io/projects/examples/en/latest/case_studies/hierarchical_partial_pooling.html&gt;</span>.</span>
+<span id="cb4-214"><a href="#cb4-214" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-215"><a href="#cb4-215" aria-hidden="true" tabindex="-1"></a><span class="fu">## Next</span></span>
+<span id="cb4-216"><a href="#cb4-216" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-217"><a href="#cb4-217" aria-hidden="true" tabindex="-1"></a>→ <span class="co">[</span><span class="ot">Lecture 5 · Diagnostics and model comparison</span><span class="co">](05-diagnostics.qmd)</span> — $\hat R$ and ESS done right, divergences and energy diagnostics, posterior predictive checks, and LOO-CV for model comparison.</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
 </div></div></div></div></div>
 </div> <!-- /content -->
 <footer class="footer">

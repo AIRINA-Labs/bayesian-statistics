@@ -1,43 +1,43 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://airina-labs.github.io/bayesian-statistics/labs/01-bayesian-linear-regression.html</loc>
-    <lastmod>2026-12-10T21:30:19.285Z</lastmod>
-  </url>
-  <url>
-    <loc>https://airina-labs.github.io/bayesian-statistics/about.html</loc>
-    <lastmod>2026-12-10T21:30:19.285Z</lastmod>
-  </url>
-  <url>
     <loc>https://airina-labs.github.io/bayesian-statistics/index.html</loc>
-    <lastmod>2026-12-10T21:30:19.285Z</lastmod>
+    <lastmod>2026-12-11T02:41:33.897Z</lastmod>
   </url>
   <url>
-    <loc>https://airina-labs.github.io/bayesian-statistics/lectures/05-diagnostics.html</loc>
-    <lastmod>2026-12-10T21:30:19.286Z</lastmod>
-  </url>
-  <url>
-    <loc>https://airina-labs.github.io/bayesian-statistics/lectures/03-mcmc.html</loc>
-    <lastmod>2026-12-10T21:30:19.286Z</lastmod>
-  </url>
-  <url>
-    <loc>https://airina-labs.github.io/bayesian-statistics/lectures/01-the-bayesian-setup.html</loc>
-    <lastmod>2026-12-10T21:30:19.285Z</lastmod>
-  </url>
-  <url>
-    <loc>https://airina-labs.github.io/bayesian-statistics/lectures/02-conjugacy.html</loc>
-    <lastmod>2026-12-10T21:30:19.286Z</lastmod>
-  </url>
-  <url>
-    <loc>https://airina-labs.github.io/bayesian-statistics/lectures/04-hierarchical.html</loc>
-    <lastmod>2026-12-10T21:30:19.286Z</lastmod>
+    <loc>https://airina-labs.github.io/bayesian-statistics/labs/01-bayesian-linear-regression.html</loc>
+    <lastmod>2026-12-11T02:41:33.897Z</lastmod>
   </url>
   <url>
     <loc>https://airina-labs.github.io/bayesian-statistics/resources.html</loc>
-    <lastmod>2026-12-10T21:30:19.286Z</lastmod>
+    <lastmod>2026-12-11T02:41:33.898Z</lastmod>
+  </url>
+  <url>
+    <loc>https://airina-labs.github.io/bayesian-statistics/lectures/02-conjugacy.html</loc>
+    <lastmod>2026-12-11T02:41:33.898Z</lastmod>
+  </url>
+  <url>
+    <loc>https://airina-labs.github.io/bayesian-statistics/lectures/03-mcmc.html</loc>
+    <lastmod>2026-12-11T02:41:33.898Z</lastmod>
+  </url>
+  <url>
+    <loc>https://airina-labs.github.io/bayesian-statistics/lectures/01-the-bayesian-setup.html</loc>
+    <lastmod>2026-12-11T02:41:33.897Z</lastmod>
+  </url>
+  <url>
+    <loc>https://airina-labs.github.io/bayesian-statistics/lectures/05-diagnostics.html</loc>
+    <lastmod>2026-12-11T02:41:33.898Z</lastmod>
+  </url>
+  <url>
+    <loc>https://airina-labs.github.io/bayesian-statistics/lectures/04-hierarchical.html</loc>
+    <lastmod>2026-12-11T02:41:33.898Z</lastmod>
+  </url>
+  <url>
+    <loc>https://airina-labs.github.io/bayesian-statistics/about.html</loc>
+    <lastmod>2026-12-11T02:41:33.897Z</lastmod>
   </url>
   <url>
     <loc>https://airina-labs.github.io/bayesian-statistics/exercises.html</loc>
-    <lastmod>2026-12-10T21:30:19.285Z</lastmod>
+    <lastmod>2026-12-11T02:41:33.897Z</lastmod>
   </url>
 </urlset>

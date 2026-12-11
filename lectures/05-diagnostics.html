@@ -6,6 +6,7 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
+<meta name="description" content="The MCMC diagnostics that actually catch convergence problems (modern rank-normalised Rhat, bulk and tail ESS), HMC-specific signals (divergences, energy), prior and posterior predictive checks, and LOO-CV for model comparison via ArviZ.">
 
 <title>5 · Diagnostics and model comparison – Bayesian Statistics — AIRINA Labs</title>
 <style>
@@ -85,9 +86,9 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="../site_libs/bootstrap/bootstrap-cf4ee3f2a56ed626dcda9eaeb9372f4c.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="../site_libs/bootstrap/bootstrap-dark-db57d11e7a795af70f882a508b90b36a.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
-<link href="../site_libs/bootstrap/bootstrap-cf4ee3f2a56ed626dcda9eaeb9372f4c.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-78089faa40d358c8e51550ff2f24e814.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="../site_libs/bootstrap/bootstrap-dark-a8b0219742e85bcefcb71ef9e5640123.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../site_libs/bootstrap/bootstrap-78089faa40d358c8e51550ff2f24e814.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
   "copy-button": false,
@@ -535,22 +536,20 @@ window.Quarto = {
     <h2 id="toc-title">On this page</h2>
    
   <ul>
-  <li><a href="#mcmc-diagnostics-did-the-sampler-work" id="toc-mcmc-diagnostics-did-the-sampler-work" class="nav-link active" data-scroll-target="#mcmc-diagnostics-did-the-sampler-work">MCMC diagnostics (did the sampler work?)</a>
-  <ul class="collapse">
-  <li><a href="#r-hat-potential-scale-reduction" id="toc-r-hat-potential-scale-reduction" class="nav-link" data-scroll-target="#r-hat-potential-scale-reduction">1. R-hat (potential scale reduction)</a></li>
-  <li><a href="#effective-sample-size-ess" id="toc-effective-sample-size-ess" class="nav-link" data-scroll-target="#effective-sample-size-ess">2. Effective Sample Size (ESS)</a></li>
-  <li><a href="#divergences-hmcnuts-specific" id="toc-divergences-hmcnuts-specific" class="nav-link" data-scroll-target="#divergences-hmcnuts-specific">3. Divergences (HMC/NUTS-specific)</a></li>
-  <li><a href="#trace-plots-and-rank-plots" id="toc-trace-plots-and-rank-plots" class="nav-link" data-scroll-target="#trace-plots-and-rank-plots">4. Trace plots and rank plots</a></li>
-  </ul></li>
-  <li><a href="#posterior-predictive-checks-does-the-model-fit-the-data" id="toc-posterior-predictive-checks-does-the-model-fit-the-data" class="nav-link" data-scroll-target="#posterior-predictive-checks-does-the-model-fit-the-data">Posterior predictive checks (does the model fit the data?)</a></li>
-  <li><a href="#model-comparison" id="toc-model-comparison" class="nav-link" data-scroll-target="#model-comparison">Model comparison</a>
-  <ul class="collapse">
-  <li><a href="#loo-cv-psis-loo-preferred" id="toc-loo-cv-psis-loo-preferred" class="nav-link" data-scroll-target="#loo-cv-psis-loo-preferred">1. LOO-CV / PSIS-LOO (preferred)</a></li>
-  <li><a href="#waic-watanabe-akaike-ic" id="toc-waic-watanabe-akaike-ic" class="nav-link" data-scroll-target="#waic-watanabe-akaike-ic">2. WAIC (Watanabe-Akaike IC)</a></li>
-  <li><a href="#bayes-factors" id="toc-bayes-factors" class="nav-link" data-scroll-target="#bayes-factors">3. Bayes factors</a></li>
-  </ul></li>
-  <li><a href="#the-honest-workflow" id="toc-the-honest-workflow" class="nav-link" data-scroll-target="#the-honest-workflow">The honest workflow</a></li>
-  <li><a href="#return" id="toc-return" class="nav-link" data-scroll-target="#return">Return</a></li>
+  <li><a href="#what-youll-get-from-this-lecture" id="toc-what-youll-get-from-this-lecture" class="nav-link active" data-scroll-target="#what-youll-get-from-this-lecture">What you’ll get from this lecture</a></li>
+  <li><a href="#modern-hat-r-rank-normalised-folded-split" id="toc-modern-hat-r-rank-normalised-folded-split" class="nav-link" data-scroll-target="#modern-hat-r-rank-normalised-folded-split">Modern <span class="math inline">\hat R</span>: rank-normalised, folded, split</a></li>
+  <li><a href="#ess-bulk-and-ess-tail" id="toc-ess-bulk-and-ess-tail" class="nav-link" data-scroll-target="#ess-bulk-and-ess-tail">ESS-bulk and ESS-tail</a></li>
+  <li><a href="#trace-plots-and-rank-plots" id="toc-trace-plots-and-rank-plots" class="nav-link" data-scroll-target="#trace-plots-and-rank-plots">Trace plots and rank plots</a></li>
+  <li><a href="#hmc-specific-divergent-transitions" id="toc-hmc-specific-divergent-transitions" class="nav-link" data-scroll-target="#hmc-specific-divergent-transitions">HMC-specific: divergent transitions</a></li>
+  <li><a href="#e-bfmi-the-energy-diagnostic" id="toc-e-bfmi-the-energy-diagnostic" class="nav-link" data-scroll-target="#e-bfmi-the-energy-diagnostic">E-BFMI: the energy diagnostic</a></li>
+  <li><a href="#prior-predictive-checks" id="toc-prior-predictive-checks" class="nav-link" data-scroll-target="#prior-predictive-checks">Prior predictive checks</a></li>
+  <li><a href="#posterior-predictive-checks" id="toc-posterior-predictive-checks" class="nav-link" data-scroll-target="#posterior-predictive-checks">Posterior predictive checks</a></li>
+  <li><a href="#model-comparison-loo-cv-waic-and-why-bayes-factors-rarely-help" id="toc-model-comparison-loo-cv-waic-and-why-bayes-factors-rarely-help" class="nav-link" data-scroll-target="#model-comparison-loo-cv-waic-and-why-bayes-factors-rarely-help">Model comparison: LOO-CV, WAIC, and why Bayes factors rarely help</a></li>
+  <li><a href="#arviz-the-workflow-toolkit" id="toc-arviz-the-workflow-toolkit" class="nav-link" data-scroll-target="#arviz-the-workflow-toolkit">ArviZ: the workflow toolkit</a></li>
+  <li><a href="#the-honest-bayesian-workflow" id="toc-the-honest-bayesian-workflow" class="nav-link" data-scroll-target="#the-honest-bayesian-workflow">The honest Bayesian workflow</a></li>
+  <li><a href="#honest-caveats" id="toc-honest-caveats" class="nav-link" data-scroll-target="#honest-caveats">Honest caveats</a></li>
+  <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
+  <li><a href="#next" id="toc-next" class="nav-link" data-scroll-target="#next">Next</a></li>
   </ul>
 <div class="toc-actions"><ul><li><a href="https://github.com/AIRINA-Labs/bayesian-statistics/edit/main/lectures/05-diagnostics.qmd" class="toc-action"><i class="bi bi-github"></i>Edit this page</a></li><li><a href="https://github.com/AIRINA-Labs/bayesian-statistics/issues/new" class="toc-action"><i class="bi empty"></i>Report an issue</a></li></ul></div></nav>
     </div>
@@ -561,9 +560,14 @@ window.Quarto = {
 <header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="../lectures/01-the-bayesian-setup.html">Lectures</a></li><li class="breadcrumb-item"><a href="../lectures/05-diagnostics.html">5 · Diagnostics and model comparison</a></li></ol></nav>
 <div class="quarto-title">
 <div class="quarto-title-block"><div><h1 class="title">5 · Diagnostics and model comparison</h1><button type="button" class="btn code-tools-button" id="quarto-code-tools-source"><i class="bi"></i> Code</button></div></div>
-<p class="subtitle lead">R-hat, ESS, divergences, posterior predictive checks, LOO-CV</p>
+<p class="subtitle lead">Rhat, ESS-bulk / ESS-tail, divergences, E-BFMI, PPCs, LOO-CV — the real Bayesian workflow</p>
 </div>
 
+<div>
+  <div class="description">
+    The MCMC diagnostics that actually catch convergence problems (modern rank-normalised Rhat, bulk and tail ESS), HMC-specific signals (divergences, energy), prior and posterior predictive checks, and LOO-CV for model comparison via ArviZ.
+  </div>
+</div>
 
 
 <div class="quarto-title-meta">
@@ -578,100 +582,238 @@ window.Quarto = {
 </header>
 
 
-<div class="callout callout-style-default callout-warning callout-titled">
-<div class="callout-header d-flex align-content-center">
-<div class="callout-icon-container">
-<i class="callout-icon"></i>
-</div>
-<div class="callout-title-container flex-fill">
-<span class="screen-reader-only">Warning</span>Status
-</div>
-</div>
-<div class="callout-body-container callout-body">
-<p>Draft outline — expanding with annotated ArviZ screenshots.</p>
-</div>
-</div>
-<section id="mcmc-diagnostics-did-the-sampler-work" class="level2">
-<h2 class="anchored" data-anchor-id="mcmc-diagnostics-did-the-sampler-work">MCMC diagnostics (did the sampler work?)</h2>
-<p>A posterior sample is useless if the chain didn’t converge. Four checks, every time:</p>
-<section id="r-hat-potential-scale-reduction" class="level3">
-<h3 class="anchored" data-anchor-id="r-hat-potential-scale-reduction">1. R-hat (potential scale reduction)</h3>
-<p>Run <span class="math inline">\geq 4</span> chains from different initial points. R-hat compares within-chain variance to between-chain variance. Ideal: <span class="math inline">\hat{R} \to 1</span>. Rule of thumb: <span class="math inline">\hat{R} &lt; 1.01</span> for every parameter. If <span class="math inline">\hat{R} &gt; 1.05</span>, the chains disagree; you have a convergence problem.</p>
-</section>
-<section id="effective-sample-size-ess" class="level3">
-<h3 class="anchored" data-anchor-id="effective-sample-size-ess">2. Effective Sample Size (ESS)</h3>
-<p>MCMC samples are autocorrelated — 1000 samples from a chain aren’t worth 1000 independent samples. ESS measures the equivalent independent sample count. Rule of thumb: <span class="math inline">\text{ESS} &gt; 400</span> per parameter (bulk and tail), ideally much more.</p>
-</section>
-<section id="divergences-hmcnuts-specific" class="level3">
-<h3 class="anchored" data-anchor-id="divergences-hmcnuts-specific">3. Divergences (HMC/NUTS-specific)</h3>
-<p>NUTS flags steps where the simulator’s energy conservation breaks — “divergent transitions”. These usually mean the posterior has geometry the sampler can’t handle (funnels, ridges). Mitigate:</p>
+<section id="what-youll-get-from-this-lecture" class="level2">
+<h2 class="anchored" data-anchor-id="what-youll-get-from-this-lecture">What you’ll get from this lecture</h2>
+<p>By the end of this page you’ll be able to:</p>
 <ul>
-<li>Increase <code>target_accept</code> (e.g., 0.95 → 0.99) — smaller steps.</li>
-<li>Reparametrise (non-centred — see Lecture 4).</li>
-<li>Tighten priors if they’re too wide.</li>
+<li>Compute and interpret modern rank-normalised <span class="math inline">\hat R</span> and the distinction between ESS-bulk and ESS-tail, following Vehtari et al.&nbsp;(2021).</li>
+<li>Diagnose divergent transitions in HMC/NUTS and know the three mitigation routes (reparameterisation, <code>target_accept</code>, prior tightening).</li>
+<li>Use the E-BFMI energy diagnostic to catch pathological geometry even when <span class="math inline">\hat R</span> and ESS look fine.</li>
+<li>Design prior and posterior predictive checks that reveal model misspecification before you report inferences.</li>
+<li>Compare models with LOO-CV / PSIS-LOO via ArviZ, know when the Pareto-k diagnostic flags the comparison as unreliable, and understand why Bayes factors are rarely the right tool.</li>
 </ul>
-<p>A few divergences in warmup are fine; dozens in sampling are a red flag.</p>
 </section>
-<section id="trace-plots-and-rank-plots" class="level3">
-<h3 class="anchored" data-anchor-id="trace-plots-and-rank-plots">4. Trace plots and rank plots</h3>
-<p>Visually: chains should overlap (good mixing), not look like random walks (bad mixing). ArviZ:</p>
+<section id="modern-hat-r-rank-normalised-folded-split" class="level2">
+<h2 class="anchored" data-anchor-id="modern-hat-r-rank-normalised-folded-split">Modern <span class="math inline">\hat R</span>: rank-normalised, folded, split</h2>
+<p>The classical Gelman-Rubin <span class="math inline">\hat R</span> (Gelman &amp; Rubin 1992 <em>Statistical Science</em> 7(4):457–511) measures the ratio of between-chain to within-chain variance. If <span class="math inline">\hat R</span> is close to 1, the chains have mixed. But the original version has sharp pathologies: it’s undefined when the posterior has infinite variance, it ignores the shape of the chains beyond mean and variance, and it misses problems in the tails.</p>
+<p><strong>Rank-normalised <span class="math inline">\hat R</span></strong> (Vehtari, Gelman, Simpson, Carpenter, Bürkner 2021 <em>Bayesian Analysis</em> 16(2):667–718) fixes these issues. Transform each draw to its rank across all chains, then apply the normal inverse CDF — this makes the diagnostic invariant to monotonic transforms and robust to heavy tails. Also compute a <em>folded</em> version on <span class="math inline">|x - \text{median}(x)|</span> to catch scale-mixing problems, and take the max across chains that have been split in half (the “split-<span class="math inline">\hat R</span>” of Gelman &amp; Rubin extended to the rank-normalised setting).</p>
+<p><strong>Rule of thumb</strong> (Vehtari et al.&nbsp;2021): <span class="math inline">\hat R &lt; 1.01</span> for every parameter. The old <span class="math inline">\hat R &lt; 1.1</span> threshold is too lax — chains that pass it routinely have real convergence problems. ArviZ uses the modern <span class="math inline">\hat R</span> by default in <code>az.summary</code>.</p>
+</section>
+<section id="ess-bulk-and-ess-tail" class="level2">
+<h2 class="anchored" data-anchor-id="ess-bulk-and-ess-tail">ESS-bulk and ESS-tail</h2>
+<p>Effective sample size (ESS) answers “how many independent samples is my autocorrelated chain worth?” MCMC draws are correlated, so 1000 raw samples are rarely worth 1000 i.i.d. samples. ESS is estimated from the autocorrelation function of the chain.</p>
+<p>But here’s the subtlety: a chain can have high ESS for the <em>bulk</em> of the distribution (median, central mass) and terrible ESS in the <em>tails</em>. Credible intervals at the 2.5% and 97.5% quantiles depend on tail behaviour — if tail ESS is 50 while bulk ESS is 5000, your point estimates are precise but your intervals are noisy.</p>
+<p><strong>ESS-bulk</strong> uses rank-normalised draws — captures effective sample size for quantities in the body of the distribution (mean, median, variance).</p>
+<p><strong>ESS-tail</strong> uses the minimum of ESS computed at the 5% and 95% quantiles — the number that matters for 90% credible intervals.</p>
+<p><strong>Rule of thumb</strong> (Vehtari et al.&nbsp;2021): ESS-bulk and ESS-tail both <span class="math inline">&gt; 400</span> per parameter, ideally several thousand. ESS-tail much lower than ESS-bulk is a warning sign; it means your intervals are unreliable even though your point estimates look fine.</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> arviz <span class="im">as</span> az</span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>az.plot_trace(trace)</span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>az.plot_rank(trace)   <span class="co"># better than trace plots for diagnosing convergence</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>az.summary(trace, round_to<span class="op">=</span><span class="dv">3</span>)</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Key columns: mean, sd, hdi_3%, hdi_97%, mcse_mean, ess_bulk, ess_tail, r_hat</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>In the summary table, scan every row. If any parameter has <span class="math inline">\hat R &gt; 1.01</span> or ess_bulk/ess_tail <span class="math inline">&lt; 400</span>, the fit is not ready — run more iterations, reparameterise, or change the model. Don’t report inferences.</p>
 </section>
-</section>
-<section id="posterior-predictive-checks-does-the-model-fit-the-data" class="level2">
-<h2 class="anchored" data-anchor-id="posterior-predictive-checks-does-the-model-fit-the-data">Posterior predictive checks (does the model fit the data?)</h2>
-<p>Fit the model, generate samples from the posterior predictive distribution, compare to the observed data. If the simulated data doesn’t look like the real data, your model is wrong.</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> model:</span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    ppc <span class="op">=</span> pm.sample_posterior_predictive(trace)</span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>az.plot_ppc(ppc)   <span class="co"># overlay simulated vs observed</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>Three common failures:</p>
+<section id="trace-plots-and-rank-plots" class="level2">
+<h2 class="anchored" data-anchor-id="trace-plots-and-rank-plots">Trace plots and rank plots</h2>
+<p>Visual diagnostics complement the numerical ones.</p>
+<p><strong>Trace plots.</strong> Plot each chain’s draws over iterations. Four behaviours to recognise:</p>
 <ul>
-<li><strong>Mean matches, dispersion wrong</strong>: the likelihood is too narrow or wide. Consider Student-t for heavy tails, negative binomial for overdispersion.</li>
-<li><strong>Means match, correlations wrong</strong>: missing structure. Add interactions or random effects.</li>
-<li><strong>Posterior predictive is multimodal but data isn’t</strong>: convergence issue. Check R-hat.</li>
+<li><em>Fat caterpillars.</em> Chains stationary, heavily overlapping, no visible trend. This is what success looks like.</li>
+<li><em>Slow drift.</em> Chain moving in a consistent direction across many iterations. Means the sampler hasn’t reached stationarity; needs more warmup or a better starting point.</li>
+<li><em>Stuck chains.</em> A chain parked at one value for many iterations. In HMC usually means a divergence kept rejecting proposals; in Metropolis means the step size is too large. Check divergence counts; reparameterise.</li>
+<li><em>Non-overlapping chains.</em> Different chains in different regions of parameter space. Multimodal posterior, or chains that haven’t mixed. Red flag either way.</li>
+</ul>
+<p><strong>Rank plots</strong> (Vehtari et al.&nbsp;2021, §3). Replace raw chain values with their ranks across all chains, then plot a histogram per chain. If the chains have mixed, each histogram is approximately uniform. Rank plots are <em>more sensitive</em> to failure modes than trace plots — they catch slow drift and subtle non-stationarity that eyeballing a trace plot misses.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>az.plot_trace(trace, compact<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>az.plot_rank(trace)      <span class="co"># uniform-ish rank histograms if mixing is good</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="hmc-specific-divergent-transitions" class="level2">
+<h2 class="anchored" data-anchor-id="hmc-specific-divergent-transitions">HMC-specific: divergent transitions</h2>
+<p>NUTS and HMC integrate Hamilton’s equations numerically. The integrator conserves energy exactly in continuous time, but in discrete time the energy drifts; when the drift exceeds a threshold the sampler flags a <strong>divergent transition</strong>. Divergences are a direct signal that the sampler couldn’t accurately simulate the trajectory — usually because the posterior has sharp curvature the integrator couldn’t follow.</p>
+<p><strong>Common causes and fixes.</strong></p>
+<ol type="1">
+<li><strong>Funnel geometry</strong> (hierarchical models with between-group variance near zero). <em>Fix:</em> non-centred parameterisation (Lecture 4).</li>
+<li><strong>Ridges</strong> (correlated parameters with sharp ridges). <em>Fix:</em> reparameterise to remove the correlation (standardise predictors, orthogonalise, work in log space).</li>
+<li><strong>Heavy-tailed priors with light-tailed likelihoods</strong> or vice versa. <em>Fix:</em> reconsider priors; tighten if genuinely too wide.</li>
+<li><strong>Boundaries</strong> (parameters hitting the edge of their support, e.g., <span class="math inline">\sigma</span> near 0). <em>Fix:</em> reparameterise on the unconstrained scale (HMC in Stan/PyMC already does this internally, but issues can persist for user-defined constraints).</li>
+</ol>
+<p><strong>Band-aid: increase <code>target_accept</code></strong> from the default 0.8 toward 0.95 or 0.99. Smaller step sizes make divergences less likely but slow sampling and don’t fix the underlying geometry. Reparameterising is the real fix; <code>target_accept</code> is the quick patch.</p>
+<p><strong>How many divergences are too many?</strong> A handful during warmup is acceptable — they don’t bias inference as long as they vanish during sampling. Any divergences during sampling (post-warmup) are a problem: samples near the divergent trajectory are biased. In a good fit, post-warmup divergences should be zero. If you see dozens or hundreds, do not report inferences until fixed.</p>
+<p>Plot divergences to see where they’re happening:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>az.plot_pair(trace, var_names<span class="op">=</span>[<span class="st">"mu"</span>, <span class="st">"tau"</span>],</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>             divergences<span class="op">=</span><span class="va">True</span>, kind<span class="op">=</span><span class="st">"scatter"</span>)</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Divergent points typically cluster in the problematic region (e.g., the funnel neck)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="e-bfmi-the-energy-diagnostic" class="level2">
+<h2 class="anchored" data-anchor-id="e-bfmi-the-energy-diagnostic">E-BFMI: the energy diagnostic</h2>
+<p>Even when divergences are gone, HMC can fail silently. The <strong>E-BFMI</strong> (Energy Bayesian Fraction of Missing Information, Betancourt 2016 arXiv:1604.00695) measures how well the sampler’s momentum resampling explores the energy distribution. Informally: HMC alternates between integrating along a trajectory (constant energy) and resampling momentum (changing energy); if the second step struggles to change energy, the sampler gets stuck on energy level sets and under-explores.</p>
+<p><strong>Rule of thumb</strong>: E-BFMI should be <span class="math inline">&gt; 0.3</span>. Values below 0.3 indicate pathological geometry even if <span class="math inline">\hat R</span> and ESS look fine. The fix is the same as for divergences: reparameterise, consider the model.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>az.bfmi(trace)</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>az.plot_energy(trace)</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Two overlapping distributions — marginal energy and energy transitions.</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Good fit: the two distributions overlap heavily.</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="co"># Bad fit: energy transition distribution much narrower than marginal.</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="prior-predictive-checks" class="level2">
+<h2 class="anchored" data-anchor-id="prior-predictive-checks">Prior predictive checks</h2>
+<p>Before fitting: <strong>simulate from the prior alone</strong>, with the likelihood but no data constraining it. Are the simulated datasets plausible?</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> model:</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    prior_pred <span class="op">=</span> pm.sample_prior_predictive(samples<span class="op">=</span><span class="dv">500</span>)</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>az.plot_ppc(prior_pred, group<span class="op">=</span><span class="st">"prior"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>If prior-predicted datasets are wildly implausible — absurd heights, negative counts, probabilities concentrated on 0 and 1 — your priors are too wide. Tighten them. If they’re all nearly identical, priors are too narrow and will dominate the likelihood.</p>
+<p>The 8-schools model, for example: if you set <span class="math inline">\mu \sim \mathcal{N}(0, 1000^2)</span> and <span class="math inline">\tau \sim \mathrm{HalfCauchy}(1000)</span>, prior predictive draws of <span class="math inline">y_j</span> will range over <span class="math inline">[-10^6, 10^6]</span>. SAT effects of that magnitude don’t exist. The prior is sending a loud signal of indifference where it should signal “effects are in units, not millions.”</p>
+<p>Most Bayesian papers skip the prior predictive check. McElreath, Gabry, and the Stan team have been pushing hard for making it a routine part of workflow (Gabry, Simpson, Vehtari, Betancourt, Gelman 2019 “Visualization in Bayesian workflow” <em>JRSS-A</em> 182(2):389–402; arXiv:1709.01449).</p>
+</section>
+<section id="posterior-predictive-checks" class="level2">
+<h2 class="anchored" data-anchor-id="posterior-predictive-checks">Posterior predictive checks</h2>
+<p>After fitting: generate samples from the <strong>posterior predictive distribution</strong> <span class="math inline">p(y^{\text{rep}} \mid y)</span> — simulate new data conditional on the fitted model — and compare to the observed data. If the simulated data doesn’t look like the real data on dimensions you care about, the model is wrong.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> model:</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    ppc <span class="op">=</span> pm.sample_posterior_predictive(trace, var_names<span class="op">=</span>[<span class="st">"y"</span>])</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>az.plot_ppc(ppc, num_pp_samples<span class="op">=</span><span class="dv">100</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>What PPC catches that parameter plots don’t:</p>
+<ul>
+<li><strong>Overdispersion.</strong> A Poisson likelihood fit to over-dispersed count data: the posterior mean matches, but the simulated variance is too small. Switch to negative binomial.</li>
+<li><strong>Heavy tails.</strong> A Gaussian likelihood on data with heavy tails: simulated extremes are implausibly tame. Switch to Student-<span class="math inline">t</span>.</li>
+<li><strong>Zero-inflation.</strong> A Poisson fit to data with excess zeros: simulated zero counts are wrong. Add a zero-inflation component.</li>
+<li><strong>Skewness and multimodality.</strong> A Gaussian fit to bimodal data: simulated draws are unimodal but the data isn’t. Mixture model needed.</li>
+<li><strong>Dependence structure missed.</strong> Simulated data looks right marginally but has wrong autocorrelation, cross-group correlation, or time dependence. Add the structure.</li>
+</ul>
+<p>For each diagnostic, compute a <strong>test statistic</strong> on the observed data and on each simulated dataset — the fraction of the posterior predictive distribution that falls on each side of the observed value is a <em>Bayesian p-value</em>. Values near 0 or 1 mean systematic misfit.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>observed_max <span class="op">=</span> y_obs.<span class="bu">max</span>()</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>sim_maxes <span class="op">=</span> ppc.posterior_predictive[<span class="st">"y"</span>].<span class="bu">max</span>(dim<span class="op">=</span>[<span class="st">"y_dim_0"</span>]).values.flatten()</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>bayes_p <span class="op">=</span> np.mean(sim_maxes <span class="op">&gt;=</span> observed_max)</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Bayesian p-value for max: </span><span class="sc">{</span>bayes_p<span class="sc">:.3f}</span><span class="ss">"</span>)  <span class="co"># ~0.5 is good; near 0/1 is bad</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="model-comparison-loo-cv-waic-and-why-bayes-factors-rarely-help" class="level2">
+<h2 class="anchored" data-anchor-id="model-comparison-loo-cv-waic-and-why-bayes-factors-rarely-help">Model comparison: LOO-CV, WAIC, and why Bayes factors rarely help</h2>
+<p>Given two fitted models, how to decide which is better?</p>
+<p><strong>Leave-one-out cross-validation (LOO-CV)</strong> is the gold standard: fit the model leaving out each observation in turn, compute the predictive log-density on the held-out point, average. Problem: refitting <span class="math inline">N</span> times is prohibitive.</p>
+<p><strong>Pareto-smoothed importance-sampling LOO (PSIS-LOO)</strong> (Vehtari, Gelman, Gabry 2017 <em>Statistics and Computing</em> 27(5):1413–1432; arXiv:1507.04544) approximates LOO-CV from a <em>single</em> posterior fit using importance sampling. Each held-out point’s predictive density is estimated by reweighting the posterior draws; the weights’ tails are stabilised with a generalised Pareto distribution. The method reports a <em>Pareto-k</em> diagnostic per observation:</p>
+<ul>
+<li><span class="math inline">k &lt; 0.5</span>: PSIS-LOO estimate is reliable.</li>
+<li><span class="math inline">0.5 \le k &lt; 0.7</span>: estimate is usable but less precise.</li>
+<li><span class="math inline">k \ge 0.7</span>: estimate is unreliable; that observation is too influential, and the LOO estimate is suspect.</li>
+</ul>
+<p>If many points have <span class="math inline">k \ge 0.7</span>, LOO-CV via PSIS can’t be trusted — refit leaving out those specific points, or move to <span class="math inline">K</span>-fold CV.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> arviz <span class="im">as</span> az</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>loo <span class="op">=</span> az.loo(trace, pointwise<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(loo)</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Reports: elpd_loo, se, p_loo, looic, and Pareto-k summary</span></span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>az.plot_khat(loo)   <span class="co"># scatter of Pareto-k by observation index</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The output <code>elpd_loo</code> is the expected log pointwise predictive density — larger (less negative) is better. <code>p_loo</code> is the effective number of parameters.</p>
+<p>Compare two or more models with <code>az.compare</code>:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>comp <span class="op">=</span> az.compare({<span class="st">"model_a"</span>: trace_a, <span class="st">"model_b"</span>: trace_b})</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(comp)</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Columns: rank, elpd_loo, p_loo, elpd_diff, dse, weight, ...</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The important columns:</p>
+<ul>
+<li><code>elpd_diff</code>: difference in elpd from the best model.</li>
+<li><code>dse</code>: standard error of the difference.</li>
+<li>A model is meaningfully better if <code>elpd_diff</code> is more than ~4 standard errors beyond zero. Comparisons within <span class="math inline">2 \text{dse}</span> are essentially ties.</li>
+</ul>
+<p><strong>WAIC</strong> (Watanabe-Akaike information criterion; Watanabe 2010 <em>JMLR</em> 11:3571–3594) is a related estimator with similar properties and slightly worse finite-sample behaviour. Usually gives similar rankings; use LOO when it works.</p>
+<p><strong>Bayes factors.</strong> Theoretically beautiful: <span class="math inline">BF_{12} = p(y \mid M_1) / p(y \mid M_2)</span>, the ratio of marginal likelihoods. Practically fragile: marginal likelihoods depend heavily on the prior — particularly on prior variance — in ways that posterior inference doesn’t. A reasonable-looking weakly informative prior can shift <span class="math inline">BF_{12}</span> by orders of magnitude. Use only when you’ve thought carefully about prior calibration and when the default alternatives (LOO, WAIC, cross-validation) don’t fit the problem. The Lindley paradox (Lindley 1957 <em>Biometrika</em> 44(1-2):187–192) is the classical warning.</p>
+</section>
+<section id="arviz-the-workflow-toolkit" class="level2">
+<h2 class="anchored" data-anchor-id="arviz-the-workflow-toolkit">ArviZ: the workflow toolkit</h2>
+<p>ArviZ (Kumar, Carroll, Hartikainen, Martín 2019 <em>JOSS</em> 4(33):1143) is the standard diagnostics library across PyMC, NumPyro, Stan (via <code>az.from_cmdstanpy</code>), emcee, and TensorFlow Probability. Key functions:</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 50%">
+<col style="width: 50%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Function</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>az.summary</code></td>
+<td>Numerical summary with modern <span class="math inline">\hat R</span>, ESS-bulk, ESS-tail</td>
+</tr>
+<tr class="even">
+<td><code>az.plot_trace</code></td>
+<td>Trace + marginal density per parameter</td>
+</tr>
+<tr class="odd">
+<td><code>az.plot_rank</code></td>
+<td>Rank plots for mixing diagnosis</td>
+</tr>
+<tr class="even">
+<td><code>az.plot_pair</code></td>
+<td>Pairwise posterior; overlay divergences</td>
+</tr>
+<tr class="odd">
+<td><code>az.plot_energy</code></td>
+<td>Energy diagnostic</td>
+</tr>
+<tr class="even">
+<td><code>az.bfmi</code></td>
+<td>E-BFMI numeric</td>
+</tr>
+<tr class="odd">
+<td><code>az.plot_ppc</code></td>
+<td>Posterior predictive check overlay</td>
+</tr>
+<tr class="even">
+<td><code>az.loo</code></td>
+<td>PSIS-LOO</td>
+</tr>
+<tr class="odd">
+<td><code>az.compare</code></td>
+<td>Model comparison table</td>
+</tr>
+<tr class="even">
+<td><code>az.plot_khat</code></td>
+<td>Pareto-k scatter</td>
+</tr>
+</tbody>
+</table>
+<p>The InferenceData object (<code>az.InferenceData</code>) standardises the data layout across backends — no more wrestling with per-library trace formats.</p>
+</section>
+<section id="the-honest-bayesian-workflow" class="level2">
+<h2 class="anchored" data-anchor-id="the-honest-bayesian-workflow">The honest Bayesian workflow</h2>
+<p>A real Bayesian analysis has roughly this shape (Gelman et al.&nbsp;2020 “Bayesian Workflow” arXiv:2011.01808; Gabry et al.&nbsp;2019 already cited):</p>
+<ol type="1">
+<li><strong>Pick a model.</strong> Start simple. Priors chosen to encode domain knowledge at the scale you expect, not vague-by-default.</li>
+<li><strong>Prior predictive check.</strong> Simulate from the prior; verify the implied data distribution is plausible. Iterate on priors if not.</li>
+<li><strong>Fit.</strong> Multiple chains (≥4), sufficient warmup and sampling (start with PyMC defaults; scale up if needed).</li>
+<li><strong>MCMC diagnostics.</strong> Rhat, ESS-bulk, ESS-tail, divergences, E-BFMI. Fix any that fail — usually by reparameterising, occasionally by tightening priors.</li>
+<li><strong>Posterior predictive check.</strong> Simulate from the posterior predictive; compare to observed data on summary statistics you care about. Iterate on the model if PPC reveals systematic misfit.</li>
+<li><strong>Compare candidate models.</strong> LOO-CV / <code>az.compare</code>. Prefer the simpler model when within <span class="math inline">2 \text{dse}</span> of the better one.</li>
+<li><strong>Interpret and report.</strong> Posterior summaries, credible intervals, predictions with uncertainty. Report the diagnostics, not just the point estimates.</li>
+</ol>
+<p>Papers that do 1, 3, 7 are the norm. Papers that do 1–7 are the ones worth copying. The difference is roughly the difference between “I ran MCMC and here’s the answer” and “I have an answer I can defend.”</p>
+</section>
+<section id="honest-caveats" class="level2">
+<h2 class="anchored" data-anchor-id="honest-caveats">Honest caveats</h2>
+<ul>
+<li><strong>Diagnostics are necessary, not sufficient.</strong> A fit with <span class="math inline">\hat R &lt; 1.01</span>, ESS <span class="math inline">&gt; 1000</span>, zero divergences, and PPCs that look OK can still be wrong if the model is misspecified in a way the PPC doesn’t check. Diagnostics can confirm the <em>sampler</em> is working; they can’t confirm the <em>model</em> is right.</li>
+<li><strong>“Statistically indistinguishable” in LOO is not “equivalent”.</strong> If two models have <code>elpd_diff</code> within <span class="math inline">2 \text{dse}</span>, you can’t choose between them on predictive grounds — but one might have better interpretability, mechanistic plausibility, or extrapolation behaviour. Model choice isn’t just about elpd.</li>
+<li><strong>Pareto-k failures often indicate outliers or model mis-specification.</strong> When individual points have <span class="math inline">k &gt; 0.7</span>, they’re influential in a way the model isn’t equipped to handle. Investigate those points.</li>
+<li><strong>Convergence diagnostics assume i.i.d. chain starting points.</strong> If all chains start in the same mode of a multimodal posterior, <span class="math inline">\hat R</span> can look fine while missing the other modes entirely. Deliberately diverse starting points help; nested sampling or parallel-tempering help more.</li>
+<li><strong>The workflow is iterative, not linear.</strong> You will fit, diagnose, revise, refit several times before reporting. This is the Bayesian analogue of exploratory data analysis — and it’s the part that makes Bayesian inference powerful. Papers that pretend otherwise are hiding the process.</li>
 </ul>
 </section>
-<section id="model-comparison" class="level2">
-<h2 class="anchored" data-anchor-id="model-comparison">Model comparison</h2>
-<p>Three main tools:</p>
-<section id="loo-cv-psis-loo-preferred" class="level3">
-<h3 class="anchored" data-anchor-id="loo-cv-psis-loo-preferred">1. LOO-CV / PSIS-LOO (preferred)</h3>
-<p>Leave-one-out cross-validation approximated by Pareto-smoothed importance sampling. Fits once, estimates out-of-sample predictive accuracy for each observation.</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>loo <span class="op">=</span> az.loo(trace, model)</span>
-<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(loo)</span>
-<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Compare two models</span></span>
-<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>az.compare({<span class="st">"simple"</span>: trace1, <span class="st">"hierarchical"</span>: trace2})</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>Reports <code>elpd_loo</code> — expected log predictive density; higher is better. Standard errors on the difference tell you whether the comparison is meaningful.</p>
+<section id="references" class="level2">
+<h2 class="anchored" data-anchor-id="references">References</h2>
+<ul>
+<li><strong>Vehtari, Aki, Gelman, A., Simpson, D., Carpenter, B. &amp; Bürkner, P.-C.</strong> “Rank-normalization, folding, and localization: An improved <span class="math inline">\hat R</span> for assessing convergence of MCMC.” <em>Bayesian Analysis</em> 16(2):667–718, 2021. The paper defining modern <span class="math inline">\hat R</span> and ESS-bulk/tail.</li>
+<li><strong>Vehtari, A., Gelman, A. &amp; Gabry, J.</strong> “Practical Bayesian model evaluation using leave-one-out cross-validation and WAIC.” <em>Statistics and Computing</em> 27(5):1413–1432, 2017. arXiv:1507.04544. The PSIS-LOO paper.</li>
+<li><strong>Betancourt, Michael.</strong> “A conceptual introduction to Hamiltonian Monte Carlo.” arXiv:1701.02434, 2017. The reference pedagogical treatment.</li>
+<li><strong>Betancourt, Michael.</strong> “Diagnosing suboptimal cotangent disintegrations in Hamiltonian Monte Carlo.” arXiv:1604.00695, 2016. The E-BFMI paper.</li>
+<li><strong>Gabry, J., Simpson, D., Vehtari, A., Betancourt, M. &amp; Gelman, A.</strong> “Visualization in Bayesian workflow.” <em>JRSS-A</em> 182(2):389–402, 2019. arXiv:1709.01449.</li>
+<li><strong>Gelman, A., Vehtari, A., Simpson, D. et al.</strong> “Bayesian workflow.” arXiv:2011.01808, 2020. The modern synthesis of what a Bayesian analysis looks like end-to-end.</li>
+<li><strong>Gelman, A. &amp; Rubin, D. B.</strong> “Inference from iterative simulation using multiple sequences.” <em>Statistical Science</em> 7(4):457–511, 1992. The original <span class="math inline">\hat R</span>.</li>
+<li><strong>Watanabe, Sumio.</strong> “Asymptotic equivalence of Bayes cross validation and widely applicable information criterion in singular learning theory.” <em>JMLR</em> 11:3571–3594, 2010. WAIC.</li>
+<li><strong>Kumar, R., Carroll, C., Hartikainen, A. &amp; Martin, O.</strong> “ArviZ: a unified library for exploratory analysis of Bayesian models in Python.” <em>JOSS</em> 4(33):1143, 2019.</li>
+<li><strong>PyMC documentation</strong> on diagnostics: <a href="https://www.pymc.io/projects/docs/en/latest/learn/core_notebooks/sampler-stats.html" class="uri">https://www.pymc.io/projects/docs/en/latest/learn/core_notebooks/sampler-stats.html</a>.</li>
+</ul>
 </section>
-<section id="waic-watanabe-akaike-ic" class="level3">
-<h3 class="anchored" data-anchor-id="waic-watanabe-akaike-ic">2. WAIC (Watanabe-Akaike IC)</h3>
-<p>Similar to LOO-CV but a simpler estimator. Usually gives similar rankings. LOO-CV is preferred when it works (check Pareto-k diagnostics).</p>
-</section>
-<section id="bayes-factors" class="level3">
-<h3 class="anchored" data-anchor-id="bayes-factors">3. Bayes factors</h3>
-<p>Ratio of marginal likelihoods. Theoretically beautiful; practically fragile (extremely sensitive to prior choice). Use with care.</p>
-</section>
-</section>
-<section id="the-honest-workflow" class="level2">
-<h2 class="anchored" data-anchor-id="the-honest-workflow">The honest workflow</h2>
-<p>A real Bayesian analysis cycle:</p>
-<ol type="1">
-<li><strong>Prior predictive check</strong> — simulate from the prior. Are the simulated datasets plausible? If not, your priors are wrong.</li>
-<li>Fit the model.</li>
-<li><strong>Diagnostics</strong>: R-hat, ESS, divergences.</li>
-<li><strong>Posterior predictive check</strong>: does the fitted model generate reasonable data?</li>
-<li>If anything in 3–4 looks bad, <strong>iterate on the model</strong>. Don’t paper over with “the sampler just needs more iterations”.</li>
-<li>Only then report point estimates / credible intervals.</li>
-</ol>
-<p>Most Bayesian papers skip step 1; a lot skip step 4. The ones that don’t are the ones worth copying.</p>
-</section>
-<section id="return" class="level2">
-<h2 class="anchored" data-anchor-id="return">Return</h2>
-<p>To <a href="../index.html">course home</a> · or try <a href="../labs/01-bayesian-linear-regression.html">Lab 1 · Bayesian linear regression</a></p>
+<section id="next" class="level2">
+<h2 class="anchored" data-anchor-id="next">Next</h2>
+<p>Return to the <a href="../index.html">course home</a> · or try <a href="../labs/01-bayesian-linear-regression.html">Lab 1 · Bayesian linear regression</a>.</p>
 
 
 <!-- -->
@@ -1266,107 +1408,248 @@ window.Quarto = {
       </a>
   </div>
 </nav><div class="modal fade" id="quarto-embedded-source-code-modal" tabindex="-1" aria-labelledby="quarto-embedded-source-code-modal-label" aria-hidden="true"><div class="modal-dialog modal-dialog-scrollable"><div class="modal-content"><div class="modal-header"><h5 class="modal-title" id="quarto-embedded-source-code-modal-label">Source Code</h5><button class="btn-close" data-bs-dismiss="modal"></button></div><div class="modal-body"><div class="">
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4" data-shortcodes="false"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="an">title:</span><span class="co"> "5 · Diagnostics and model comparison"</span></span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="an">subtitle:</span><span class="co"> "R-hat, ESS, divergences, posterior predictive checks, LOO-CV"</span></span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>::: {.callout-warning}</span>
-<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a><span class="fu">### Status</span></span>
-<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>Draft outline — expanding with annotated ArviZ screenshots.</span>
-<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>:::</span>
-<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a><span class="fu">## MCMC diagnostics (did the sampler work?)</span></span>
-<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>A posterior sample is useless if the chain didn't converge. Four checks, every time:</span>
-<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a><span class="fu">### 1. R-hat (potential scale reduction)</span></span>
-<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>Run $\geq 4$ chains from different initial points. R-hat compares within-chain variance to between-chain variance. Ideal: $\hat{R} \to 1$. Rule of thumb: $\hat{R} &lt; 1.01$ for every parameter. If $\hat{R} &gt; 1.05$, the chains disagree; you have a convergence problem.</span>
-<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a><span class="fu">### 2. Effective Sample Size (ESS)</span></span>
-<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a>MCMC samples are autocorrelated — 1000 samples from a chain aren't worth 1000 independent samples. ESS measures the equivalent independent sample count. Rule of thumb: $\text{ESS} &gt; 400$ per parameter (bulk and tail), ideally much more.</span>
-<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a><span class="fu">### 3. Divergences (HMC/NUTS-specific)</span></span>
-<span id="cb4-24"><a href="#cb4-24" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-25"><a href="#cb4-25" aria-hidden="true" tabindex="-1"></a>NUTS flags steps where the simulator's energy conservation breaks — "divergent transitions". These usually mean the posterior has geometry the sampler can't handle (funnels, ridges). Mitigate:</span>
-<span id="cb4-26"><a href="#cb4-26" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-27"><a href="#cb4-27" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Increase <span class="in">`target_accept`</span> (e.g., 0.95 → 0.99) — smaller steps.</span>
-<span id="cb4-28"><a href="#cb4-28" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Reparametrise (non-centred — see Lecture 4).</span>
-<span id="cb4-29"><a href="#cb4-29" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Tighten priors if they're too wide.</span>
-<span id="cb4-30"><a href="#cb4-30" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-31"><a href="#cb4-31" aria-hidden="true" tabindex="-1"></a>A few divergences in warmup are fine; dozens in sampling are a red flag.</span>
-<span id="cb4-32"><a href="#cb4-32" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-33"><a href="#cb4-33" aria-hidden="true" tabindex="-1"></a><span class="fu">### 4. Trace plots and rank plots</span></span>
-<span id="cb4-34"><a href="#cb4-34" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-35"><a href="#cb4-35" aria-hidden="true" tabindex="-1"></a>Visually: chains should overlap (good mixing), not look like random walks (bad mixing). ArviZ:</span>
-<span id="cb4-36"><a href="#cb4-36" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-37"><a href="#cb4-37" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
-<span id="cb4-38"><a href="#cb4-38" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> arviz <span class="im">as</span> az</span>
-<span id="cb4-39"><a href="#cb4-39" aria-hidden="true" tabindex="-1"></a>az.plot_trace(trace)</span>
-<span id="cb4-40"><a href="#cb4-40" aria-hidden="true" tabindex="-1"></a>az.plot_rank(trace)   <span class="co"># better than trace plots for diagnosing convergence</span></span>
-<span id="cb4-41"><a href="#cb4-41" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb4-42"><a href="#cb4-42" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-43"><a href="#cb4-43" aria-hidden="true" tabindex="-1"></a><span class="fu">## Posterior predictive checks (does the model fit the data?)</span></span>
-<span id="cb4-44"><a href="#cb4-44" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-45"><a href="#cb4-45" aria-hidden="true" tabindex="-1"></a>Fit the model, generate samples from the posterior predictive distribution, compare to the observed data. If the simulated data doesn't look like the real data, your model is wrong.</span>
-<span id="cb4-46"><a href="#cb4-46" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-47"><a href="#cb4-47" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
-<span id="cb4-48"><a href="#cb4-48" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> model:</span>
-<span id="cb4-49"><a href="#cb4-49" aria-hidden="true" tabindex="-1"></a>    ppc <span class="op">=</span> pm.sample_posterior_predictive(trace)</span>
-<span id="cb4-50"><a href="#cb4-50" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-51"><a href="#cb4-51" aria-hidden="true" tabindex="-1"></a>az.plot_ppc(ppc)   <span class="co"># overlay simulated vs observed</span></span>
-<span id="cb4-52"><a href="#cb4-52" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb4-53"><a href="#cb4-53" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-54"><a href="#cb4-54" aria-hidden="true" tabindex="-1"></a>Three common failures:</span>
-<span id="cb4-55"><a href="#cb4-55" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-56"><a href="#cb4-56" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Mean matches, dispersion wrong**: the likelihood is too narrow or wide. Consider Student-t for heavy tails, negative binomial for overdispersion.</span>
-<span id="cb4-57"><a href="#cb4-57" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Means match, correlations wrong**: missing structure. Add interactions or random effects.</span>
-<span id="cb4-58"><a href="#cb4-58" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Posterior predictive is multimodal but data isn't**: convergence issue. Check R-hat.</span>
-<span id="cb4-59"><a href="#cb4-59" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-60"><a href="#cb4-60" aria-hidden="true" tabindex="-1"></a><span class="fu">## Model comparison</span></span>
-<span id="cb4-61"><a href="#cb4-61" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-62"><a href="#cb4-62" aria-hidden="true" tabindex="-1"></a>Three main tools:</span>
-<span id="cb4-63"><a href="#cb4-63" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-64"><a href="#cb4-64" aria-hidden="true" tabindex="-1"></a><span class="fu">### 1. LOO-CV / PSIS-LOO (preferred)</span></span>
-<span id="cb4-65"><a href="#cb4-65" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-66"><a href="#cb4-66" aria-hidden="true" tabindex="-1"></a>Leave-one-out cross-validation approximated by Pareto-smoothed importance sampling. Fits once, estimates out-of-sample predictive accuracy for each observation.</span>
-<span id="cb4-67"><a href="#cb4-67" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-68"><a href="#cb4-68" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
-<span id="cb4-69"><a href="#cb4-69" aria-hidden="true" tabindex="-1"></a>loo <span class="op">=</span> az.loo(trace, model)</span>
-<span id="cb4-70"><a href="#cb4-70" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(loo)</span>
-<span id="cb4-71"><a href="#cb4-71" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-72"><a href="#cb4-72" aria-hidden="true" tabindex="-1"></a><span class="co"># Compare two models</span></span>
-<span id="cb4-73"><a href="#cb4-73" aria-hidden="true" tabindex="-1"></a>az.compare({<span class="st">"simple"</span>: trace1, <span class="st">"hierarchical"</span>: trace2})</span>
-<span id="cb4-74"><a href="#cb4-74" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
-<span id="cb4-75"><a href="#cb4-75" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-76"><a href="#cb4-76" aria-hidden="true" tabindex="-1"></a>Reports <span class="in">`elpd_loo`</span> — expected log predictive density; higher is better. Standard errors on the difference tell you whether the comparison is meaningful.</span>
-<span id="cb4-77"><a href="#cb4-77" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-78"><a href="#cb4-78" aria-hidden="true" tabindex="-1"></a><span class="fu">### 2. WAIC (Watanabe-Akaike IC)</span></span>
-<span id="cb4-79"><a href="#cb4-79" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-80"><a href="#cb4-80" aria-hidden="true" tabindex="-1"></a>Similar to LOO-CV but a simpler estimator. Usually gives similar rankings. LOO-CV is preferred when it works (check Pareto-k diagnostics).</span>
-<span id="cb4-81"><a href="#cb4-81" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-82"><a href="#cb4-82" aria-hidden="true" tabindex="-1"></a><span class="fu">### 3. Bayes factors</span></span>
-<span id="cb4-83"><a href="#cb4-83" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-84"><a href="#cb4-84" aria-hidden="true" tabindex="-1"></a>Ratio of marginal likelihoods. Theoretically beautiful; practically fragile (extremely sensitive to prior choice). Use with care.</span>
-<span id="cb4-85"><a href="#cb4-85" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-86"><a href="#cb4-86" aria-hidden="true" tabindex="-1"></a><span class="fu">## The honest workflow</span></span>
-<span id="cb4-87"><a href="#cb4-87" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-88"><a href="#cb4-88" aria-hidden="true" tabindex="-1"></a>A real Bayesian analysis cycle:</span>
-<span id="cb4-89"><a href="#cb4-89" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-90"><a href="#cb4-90" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>**Prior predictive check** — simulate from the prior. Are the simulated datasets plausible? If not, your priors are wrong.</span>
-<span id="cb4-91"><a href="#cb4-91" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>Fit the model.</span>
-<span id="cb4-92"><a href="#cb4-92" aria-hidden="true" tabindex="-1"></a><span class="ss">3. </span>**Diagnostics**: R-hat, ESS, divergences.</span>
-<span id="cb4-93"><a href="#cb4-93" aria-hidden="true" tabindex="-1"></a><span class="ss">4. </span>**Posterior predictive check**: does the fitted model generate reasonable data?</span>
-<span id="cb4-94"><a href="#cb4-94" aria-hidden="true" tabindex="-1"></a><span class="ss">5. </span>If anything in 3–4 looks bad, **iterate on the model**. Don't paper over with "the sampler just needs more iterations".</span>
-<span id="cb4-95"><a href="#cb4-95" aria-hidden="true" tabindex="-1"></a><span class="ss">6. </span>Only then report point estimates / credible intervals.</span>
-<span id="cb4-96"><a href="#cb4-96" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-97"><a href="#cb4-97" aria-hidden="true" tabindex="-1"></a>Most Bayesian papers skip step 1; a lot skip step 4. The ones that don't are the ones worth copying.</span>
-<span id="cb4-98"><a href="#cb4-98" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-99"><a href="#cb4-99" aria-hidden="true" tabindex="-1"></a><span class="fu">## Return</span></span>
-<span id="cb4-100"><a href="#cb4-100" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-101"><a href="#cb4-101" aria-hidden="true" tabindex="-1"></a>To <span class="co">[</span><span class="ot">course home</span><span class="co">](../index.qmd)</span> · or try <span class="co">[</span><span class="ot">Lab 1 · Bayesian linear regression</span><span class="co">](../labs/01-bayesian-linear-regression.qmd)</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb10" data-shortcodes="false"><pre class="sourceCode markdown code-with-copy"><code class="sourceCode markdown"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
+<span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="an">title:</span><span class="co"> "5 · Diagnostics and model comparison"</span></span>
+<span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a><span class="an">subtitle:</span><span class="co"> "Rhat, ESS-bulk / ESS-tail, divergences, E-BFMI, PPCs, LOO-CV — the real Bayesian workflow"</span></span>
+<span id="cb10-4"><a href="#cb10-4" aria-hidden="true" tabindex="-1"></a><span class="an">description:</span><span class="co"> "The MCMC diagnostics that actually catch convergence problems (modern rank-normalised Rhat, bulk and tail ESS), HMC-specific signals (divergences, energy), prior and posterior predictive checks, and LOO-CV for model comparison via ArviZ."</span></span>
+<span id="cb10-5"><a href="#cb10-5" aria-hidden="true" tabindex="-1"></a><span class="co">---</span></span>
+<span id="cb10-6"><a href="#cb10-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-7"><a href="#cb10-7" aria-hidden="true" tabindex="-1"></a><span class="fu">## What you'll get from this lecture</span></span>
+<span id="cb10-8"><a href="#cb10-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-9"><a href="#cb10-9" aria-hidden="true" tabindex="-1"></a>By the end of this page you'll be able to:</span>
+<span id="cb10-10"><a href="#cb10-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-11"><a href="#cb10-11" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Compute and interpret modern rank-normalised $\hat R$ and the distinction between ESS-bulk and ESS-tail, following Vehtari et al. (2021).</span>
+<span id="cb10-12"><a href="#cb10-12" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Diagnose divergent transitions in HMC/NUTS and know the three mitigation routes (reparameterisation, <span class="in">`target_accept`</span>, prior tightening).</span>
+<span id="cb10-13"><a href="#cb10-13" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Use the E-BFMI energy diagnostic to catch pathological geometry even when $\hat R$ and ESS look fine.</span>
+<span id="cb10-14"><a href="#cb10-14" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Design prior and posterior predictive checks that reveal model misspecification before you report inferences.</span>
+<span id="cb10-15"><a href="#cb10-15" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>Compare models with LOO-CV / PSIS-LOO via ArviZ, know when the Pareto-k diagnostic flags the comparison as unreliable, and understand why Bayes factors are rarely the right tool.</span>
+<span id="cb10-16"><a href="#cb10-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-17"><a href="#cb10-17" aria-hidden="true" tabindex="-1"></a><span class="fu">## Modern $\hat R$: rank-normalised, folded, split</span></span>
+<span id="cb10-18"><a href="#cb10-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-19"><a href="#cb10-19" aria-hidden="true" tabindex="-1"></a>The classical Gelman-Rubin $\hat R$ (Gelman &amp; Rubin 1992 *Statistical Science* 7(4):457–511) measures the ratio of between-chain to within-chain variance. If $\hat R$ is close to 1, the chains have mixed. But the original version has sharp pathologies: it's undefined when the posterior has infinite variance, it ignores the shape of the chains beyond mean and variance, and it misses problems in the tails.</span>
+<span id="cb10-20"><a href="#cb10-20" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-21"><a href="#cb10-21" aria-hidden="true" tabindex="-1"></a>**Rank-normalised $\hat R$** (Vehtari, Gelman, Simpson, Carpenter, Bürkner 2021 *Bayesian Analysis* 16(2):667–718) fixes these issues. Transform each draw to its rank across all chains, then apply the normal inverse CDF — this makes the diagnostic invariant to monotonic transforms and robust to heavy tails. Also compute a *folded* version on $|x - \text{median}(x)|$ to catch scale-mixing problems, and take the max across chains that have been split in half (the "split-$\hat R$" of Gelman &amp; Rubin extended to the rank-normalised setting).</span>
+<span id="cb10-22"><a href="#cb10-22" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-23"><a href="#cb10-23" aria-hidden="true" tabindex="-1"></a>**Rule of thumb** (Vehtari et al. 2021): $\hat R &lt; 1.01$ for every parameter. The old $\hat R &lt; 1.1$ threshold is too lax — chains that pass it routinely have real convergence problems. ArviZ uses the modern $\hat R$ by default in <span class="in">`az.summary`</span>.</span>
+<span id="cb10-24"><a href="#cb10-24" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-25"><a href="#cb10-25" aria-hidden="true" tabindex="-1"></a><span class="fu">## ESS-bulk and ESS-tail</span></span>
+<span id="cb10-26"><a href="#cb10-26" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-27"><a href="#cb10-27" aria-hidden="true" tabindex="-1"></a>Effective sample size (ESS) answers "how many independent samples is my autocorrelated chain worth?" MCMC draws are correlated, so 1000 raw samples are rarely worth 1000 i.i.d. samples. ESS is estimated from the autocorrelation function of the chain.</span>
+<span id="cb10-28"><a href="#cb10-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-29"><a href="#cb10-29" aria-hidden="true" tabindex="-1"></a>But here's the subtlety: a chain can have high ESS for the *bulk* of the distribution (median, central mass) and terrible ESS in the *tails*. Credible intervals at the 2.5% and 97.5% quantiles depend on tail behaviour — if tail ESS is 50 while bulk ESS is 5000, your point estimates are precise but your intervals are noisy.</span>
+<span id="cb10-30"><a href="#cb10-30" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-31"><a href="#cb10-31" aria-hidden="true" tabindex="-1"></a>**ESS-bulk** uses rank-normalised draws — captures effective sample size for quantities in the body of the distribution (mean, median, variance).</span>
+<span id="cb10-32"><a href="#cb10-32" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-33"><a href="#cb10-33" aria-hidden="true" tabindex="-1"></a>**ESS-tail** uses the minimum of ESS computed at the 5% and 95% quantiles — the number that matters for 90% credible intervals.</span>
+<span id="cb10-34"><a href="#cb10-34" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-35"><a href="#cb10-35" aria-hidden="true" tabindex="-1"></a>**Rule of thumb** (Vehtari et al. 2021): ESS-bulk and ESS-tail both $&gt; 400$ per parameter, ideally several thousand. ESS-tail much lower than ESS-bulk is a warning sign; it means your intervals are unreliable even though your point estimates look fine.</span>
+<span id="cb10-36"><a href="#cb10-36" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-37"><a href="#cb10-37" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
+<span id="cb10-38"><a href="#cb10-38" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> arviz <span class="im">as</span> az</span>
+<span id="cb10-39"><a href="#cb10-39" aria-hidden="true" tabindex="-1"></a>az.summary(trace, round_to<span class="op">=</span><span class="dv">3</span>)</span>
+<span id="cb10-40"><a href="#cb10-40" aria-hidden="true" tabindex="-1"></a><span class="co"># Key columns: mean, sd, hdi_3%, hdi_97%, mcse_mean, ess_bulk, ess_tail, r_hat</span></span>
+<span id="cb10-41"><a href="#cb10-41" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-42"><a href="#cb10-42" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-43"><a href="#cb10-43" aria-hidden="true" tabindex="-1"></a>In the summary table, scan every row. If any parameter has $\hat R &gt; 1.01$ or ess_bulk/ess_tail $&lt; 400$, the fit is not ready — run more iterations, reparameterise, or change the model. Don't report inferences.</span>
+<span id="cb10-44"><a href="#cb10-44" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-45"><a href="#cb10-45" aria-hidden="true" tabindex="-1"></a><span class="fu">## Trace plots and rank plots</span></span>
+<span id="cb10-46"><a href="#cb10-46" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-47"><a href="#cb10-47" aria-hidden="true" tabindex="-1"></a>Visual diagnostics complement the numerical ones.</span>
+<span id="cb10-48"><a href="#cb10-48" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-49"><a href="#cb10-49" aria-hidden="true" tabindex="-1"></a>**Trace plots.** Plot each chain's draws over iterations. Four behaviours to recognise:</span>
+<span id="cb10-50"><a href="#cb10-50" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-51"><a href="#cb10-51" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>*Fat caterpillars.* Chains stationary, heavily overlapping, no visible trend. This is what success looks like.</span>
+<span id="cb10-52"><a href="#cb10-52" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>*Slow drift.* Chain moving in a consistent direction across many iterations. Means the sampler hasn't reached stationarity; needs more warmup or a better starting point.</span>
+<span id="cb10-53"><a href="#cb10-53" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>*Stuck chains.* A chain parked at one value for many iterations. In HMC usually means a divergence kept rejecting proposals; in Metropolis means the step size is too large. Check divergence counts; reparameterise.</span>
+<span id="cb10-54"><a href="#cb10-54" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>*Non-overlapping chains.* Different chains in different regions of parameter space. Multimodal posterior, or chains that haven't mixed. Red flag either way.</span>
+<span id="cb10-55"><a href="#cb10-55" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-56"><a href="#cb10-56" aria-hidden="true" tabindex="-1"></a>**Rank plots** (Vehtari et al. 2021, §3). Replace raw chain values with their ranks across all chains, then plot a histogram per chain. If the chains have mixed, each histogram is approximately uniform. Rank plots are *more sensitive* to failure modes than trace plots — they catch slow drift and subtle non-stationarity that eyeballing a trace plot misses.</span>
+<span id="cb10-57"><a href="#cb10-57" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-58"><a href="#cb10-58" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
+<span id="cb10-59"><a href="#cb10-59" aria-hidden="true" tabindex="-1"></a>az.plot_trace(trace, compact<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb10-60"><a href="#cb10-60" aria-hidden="true" tabindex="-1"></a>az.plot_rank(trace)      <span class="co"># uniform-ish rank histograms if mixing is good</span></span>
+<span id="cb10-61"><a href="#cb10-61" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-62"><a href="#cb10-62" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-63"><a href="#cb10-63" aria-hidden="true" tabindex="-1"></a><span class="fu">## HMC-specific: divergent transitions</span></span>
+<span id="cb10-64"><a href="#cb10-64" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-65"><a href="#cb10-65" aria-hidden="true" tabindex="-1"></a>NUTS and HMC integrate Hamilton's equations numerically. The integrator conserves energy exactly in continuous time, but in discrete time the energy drifts; when the drift exceeds a threshold the sampler flags a **divergent transition**. Divergences are a direct signal that the sampler couldn't accurately simulate the trajectory — usually because the posterior has sharp curvature the integrator couldn't follow.</span>
+<span id="cb10-66"><a href="#cb10-66" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-67"><a href="#cb10-67" aria-hidden="true" tabindex="-1"></a>**Common causes and fixes.**</span>
+<span id="cb10-68"><a href="#cb10-68" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-69"><a href="#cb10-69" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>**Funnel geometry** (hierarchical models with between-group variance near zero). *Fix:* non-centred parameterisation (Lecture 4).</span>
+<span id="cb10-70"><a href="#cb10-70" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>**Ridges** (correlated parameters with sharp ridges). *Fix:* reparameterise to remove the correlation (standardise predictors, orthogonalise, work in log space).</span>
+<span id="cb10-71"><a href="#cb10-71" aria-hidden="true" tabindex="-1"></a><span class="ss">3. </span>**Heavy-tailed priors with light-tailed likelihoods** or vice versa. *Fix:* reconsider priors; tighten if genuinely too wide.</span>
+<span id="cb10-72"><a href="#cb10-72" aria-hidden="true" tabindex="-1"></a><span class="ss">4. </span>**Boundaries** (parameters hitting the edge of their support, e.g., $\sigma$ near 0). *Fix:* reparameterise on the unconstrained scale (HMC in Stan/PyMC already does this internally, but issues can persist for user-defined constraints).</span>
+<span id="cb10-73"><a href="#cb10-73" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-74"><a href="#cb10-74" aria-hidden="true" tabindex="-1"></a>**Band-aid: increase `target_accept`** from the default 0.8 toward 0.95 or 0.99. Smaller step sizes make divergences less likely but slow sampling and don't fix the underlying geometry. Reparameterising is the real fix; <span class="in">`target_accept`</span> is the quick patch.</span>
+<span id="cb10-75"><a href="#cb10-75" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-76"><a href="#cb10-76" aria-hidden="true" tabindex="-1"></a>**How many divergences are too many?** A handful during warmup is acceptable — they don't bias inference as long as they vanish during sampling. Any divergences during sampling (post-warmup) are a problem: samples near the divergent trajectory are biased. In a good fit, post-warmup divergences should be zero. If you see dozens or hundreds, do not report inferences until fixed.</span>
+<span id="cb10-77"><a href="#cb10-77" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-78"><a href="#cb10-78" aria-hidden="true" tabindex="-1"></a>Plot divergences to see where they're happening:</span>
+<span id="cb10-79"><a href="#cb10-79" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-80"><a href="#cb10-80" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
+<span id="cb10-81"><a href="#cb10-81" aria-hidden="true" tabindex="-1"></a>az.plot_pair(trace, var_names<span class="op">=</span>[<span class="st">"mu"</span>, <span class="st">"tau"</span>],</span>
+<span id="cb10-82"><a href="#cb10-82" aria-hidden="true" tabindex="-1"></a>             divergences<span class="op">=</span><span class="va">True</span>, kind<span class="op">=</span><span class="st">"scatter"</span>)</span>
+<span id="cb10-83"><a href="#cb10-83" aria-hidden="true" tabindex="-1"></a><span class="co"># Divergent points typically cluster in the problematic region (e.g., the funnel neck)</span></span>
+<span id="cb10-84"><a href="#cb10-84" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-85"><a href="#cb10-85" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-86"><a href="#cb10-86" aria-hidden="true" tabindex="-1"></a><span class="fu">## E-BFMI: the energy diagnostic</span></span>
+<span id="cb10-87"><a href="#cb10-87" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-88"><a href="#cb10-88" aria-hidden="true" tabindex="-1"></a>Even when divergences are gone, HMC can fail silently. The **E-BFMI** (Energy Bayesian Fraction of Missing Information, Betancourt 2016 arXiv:1604.00695) measures how well the sampler's momentum resampling explores the energy distribution. Informally: HMC alternates between integrating along a trajectory (constant energy) and resampling momentum (changing energy); if the second step struggles to change energy, the sampler gets stuck on energy level sets and under-explores.</span>
+<span id="cb10-89"><a href="#cb10-89" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-90"><a href="#cb10-90" aria-hidden="true" tabindex="-1"></a>**Rule of thumb**: E-BFMI should be $&gt; 0.3$. Values below 0.3 indicate pathological geometry even if $\hat R$ and ESS look fine. The fix is the same as for divergences: reparameterise, consider the model.</span>
+<span id="cb10-91"><a href="#cb10-91" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-92"><a href="#cb10-92" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
+<span id="cb10-93"><a href="#cb10-93" aria-hidden="true" tabindex="-1"></a>az.bfmi(trace)</span>
+<span id="cb10-94"><a href="#cb10-94" aria-hidden="true" tabindex="-1"></a>az.plot_energy(trace)</span>
+<span id="cb10-95"><a href="#cb10-95" aria-hidden="true" tabindex="-1"></a><span class="co"># Two overlapping distributions — marginal energy and energy transitions.</span></span>
+<span id="cb10-96"><a href="#cb10-96" aria-hidden="true" tabindex="-1"></a><span class="co"># Good fit: the two distributions overlap heavily.</span></span>
+<span id="cb10-97"><a href="#cb10-97" aria-hidden="true" tabindex="-1"></a><span class="co"># Bad fit: energy transition distribution much narrower than marginal.</span></span>
+<span id="cb10-98"><a href="#cb10-98" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-99"><a href="#cb10-99" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-100"><a href="#cb10-100" aria-hidden="true" tabindex="-1"></a><span class="fu">## Prior predictive checks</span></span>
+<span id="cb10-101"><a href="#cb10-101" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-102"><a href="#cb10-102" aria-hidden="true" tabindex="-1"></a>Before fitting: **simulate from the prior alone**, with the likelihood but no data constraining it. Are the simulated datasets plausible?</span>
+<span id="cb10-103"><a href="#cb10-103" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-104"><a href="#cb10-104" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
+<span id="cb10-105"><a href="#cb10-105" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> model:</span>
+<span id="cb10-106"><a href="#cb10-106" aria-hidden="true" tabindex="-1"></a>    prior_pred <span class="op">=</span> pm.sample_prior_predictive(samples<span class="op">=</span><span class="dv">500</span>)</span>
+<span id="cb10-107"><a href="#cb10-107" aria-hidden="true" tabindex="-1"></a>az.plot_ppc(prior_pred, group<span class="op">=</span><span class="st">"prior"</span>)</span>
+<span id="cb10-108"><a href="#cb10-108" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-109"><a href="#cb10-109" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-110"><a href="#cb10-110" aria-hidden="true" tabindex="-1"></a>If prior-predicted datasets are wildly implausible — absurd heights, negative counts, probabilities concentrated on 0 and 1 — your priors are too wide. Tighten them. If they're all nearly identical, priors are too narrow and will dominate the likelihood.</span>
+<span id="cb10-111"><a href="#cb10-111" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-112"><a href="#cb10-112" aria-hidden="true" tabindex="-1"></a>The 8-schools model, for example: if you set $\mu \sim \mathcal{N}(0, 1000^2)$ and $\tau \sim \mathrm{HalfCauchy}(1000)$, prior predictive draws of $y_j$ will range over $<span class="co">[</span><span class="ot">-10^6, 10^6</span><span class="co">]</span>$. SAT effects of that magnitude don't exist. The prior is sending a loud signal of indifference where it should signal "effects are in units, not millions."</span>
+<span id="cb10-113"><a href="#cb10-113" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-114"><a href="#cb10-114" aria-hidden="true" tabindex="-1"></a>Most Bayesian papers skip the prior predictive check. McElreath, Gabry, and the Stan team have been pushing hard for making it a routine part of workflow (Gabry, Simpson, Vehtari, Betancourt, Gelman 2019 "Visualization in Bayesian workflow" *JRSS-A* 182(2):389–402; arXiv:1709.01449).</span>
+<span id="cb10-115"><a href="#cb10-115" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-116"><a href="#cb10-116" aria-hidden="true" tabindex="-1"></a><span class="fu">## Posterior predictive checks</span></span>
+<span id="cb10-117"><a href="#cb10-117" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-118"><a href="#cb10-118" aria-hidden="true" tabindex="-1"></a>After fitting: generate samples from the **posterior predictive distribution** $p(y^{\text{rep}} \mid y)$ — simulate new data conditional on the fitted model — and compare to the observed data. If the simulated data doesn't look like the real data on dimensions you care about, the model is wrong.</span>
+<span id="cb10-119"><a href="#cb10-119" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-120"><a href="#cb10-120" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
+<span id="cb10-121"><a href="#cb10-121" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> model:</span>
+<span id="cb10-122"><a href="#cb10-122" aria-hidden="true" tabindex="-1"></a>    ppc <span class="op">=</span> pm.sample_posterior_predictive(trace, var_names<span class="op">=</span>[<span class="st">"y"</span>])</span>
+<span id="cb10-123"><a href="#cb10-123" aria-hidden="true" tabindex="-1"></a>az.plot_ppc(ppc, num_pp_samples<span class="op">=</span><span class="dv">100</span>)</span>
+<span id="cb10-124"><a href="#cb10-124" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-125"><a href="#cb10-125" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-126"><a href="#cb10-126" aria-hidden="true" tabindex="-1"></a>What PPC catches that parameter plots don't:</span>
+<span id="cb10-127"><a href="#cb10-127" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-128"><a href="#cb10-128" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Overdispersion.** A Poisson likelihood fit to over-dispersed count data: the posterior mean matches, but the simulated variance is too small. Switch to negative binomial.</span>
+<span id="cb10-129"><a href="#cb10-129" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Heavy tails.** A Gaussian likelihood on data with heavy tails: simulated extremes are implausibly tame. Switch to Student-$t$.</span>
+<span id="cb10-130"><a href="#cb10-130" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Zero-inflation.** A Poisson fit to data with excess zeros: simulated zero counts are wrong. Add a zero-inflation component.</span>
+<span id="cb10-131"><a href="#cb10-131" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Skewness and multimodality.** A Gaussian fit to bimodal data: simulated draws are unimodal but the data isn't. Mixture model needed.</span>
+<span id="cb10-132"><a href="#cb10-132" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Dependence structure missed.** Simulated data looks right marginally but has wrong autocorrelation, cross-group correlation, or time dependence. Add the structure.</span>
+<span id="cb10-133"><a href="#cb10-133" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-134"><a href="#cb10-134" aria-hidden="true" tabindex="-1"></a>For each diagnostic, compute a **test statistic** on the observed data and on each simulated dataset — the fraction of the posterior predictive distribution that falls on each side of the observed value is a *Bayesian p-value*. Values near 0 or 1 mean systematic misfit.</span>
+<span id="cb10-135"><a href="#cb10-135" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-136"><a href="#cb10-136" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
+<span id="cb10-137"><a href="#cb10-137" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
+<span id="cb10-138"><a href="#cb10-138" aria-hidden="true" tabindex="-1"></a>observed_max <span class="op">=</span> y_obs.<span class="bu">max</span>()</span>
+<span id="cb10-139"><a href="#cb10-139" aria-hidden="true" tabindex="-1"></a>sim_maxes <span class="op">=</span> ppc.posterior_predictive[<span class="st">"y"</span>].<span class="bu">max</span>(dim<span class="op">=</span>[<span class="st">"y_dim_0"</span>]).values.flatten()</span>
+<span id="cb10-140"><a href="#cb10-140" aria-hidden="true" tabindex="-1"></a>bayes_p <span class="op">=</span> np.mean(sim_maxes <span class="op">&gt;=</span> observed_max)</span>
+<span id="cb10-141"><a href="#cb10-141" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Bayesian p-value for max: </span><span class="sc">{</span>bayes_p<span class="sc">:.3f}</span><span class="ss">"</span>)  <span class="co"># ~0.5 is good; near 0/1 is bad</span></span>
+<span id="cb10-142"><a href="#cb10-142" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-143"><a href="#cb10-143" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-144"><a href="#cb10-144" aria-hidden="true" tabindex="-1"></a><span class="fu">## Model comparison: LOO-CV, WAIC, and why Bayes factors rarely help</span></span>
+<span id="cb10-145"><a href="#cb10-145" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-146"><a href="#cb10-146" aria-hidden="true" tabindex="-1"></a>Given two fitted models, how to decide which is better?</span>
+<span id="cb10-147"><a href="#cb10-147" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-148"><a href="#cb10-148" aria-hidden="true" tabindex="-1"></a>**Leave-one-out cross-validation (LOO-CV)** is the gold standard: fit the model leaving out each observation in turn, compute the predictive log-density on the held-out point, average. Problem: refitting $N$ times is prohibitive.</span>
+<span id="cb10-149"><a href="#cb10-149" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-150"><a href="#cb10-150" aria-hidden="true" tabindex="-1"></a>**Pareto-smoothed importance-sampling LOO (PSIS-LOO)** (Vehtari, Gelman, Gabry 2017 *Statistics and Computing* 27(5):1413–1432; arXiv:1507.04544) approximates LOO-CV from a *single* posterior fit using importance sampling. Each held-out point's predictive density is estimated by reweighting the posterior draws; the weights' tails are stabilised with a generalised Pareto distribution. The method reports a *Pareto-k* diagnostic per observation:</span>
+<span id="cb10-151"><a href="#cb10-151" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-152"><a href="#cb10-152" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>$k &lt; 0.5$: PSIS-LOO estimate is reliable.</span>
+<span id="cb10-153"><a href="#cb10-153" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>$0.5 \le k &lt; 0.7$: estimate is usable but less precise.</span>
+<span id="cb10-154"><a href="#cb10-154" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>$k \ge 0.7$: estimate is unreliable; that observation is too influential, and the LOO estimate is suspect.</span>
+<span id="cb10-155"><a href="#cb10-155" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-156"><a href="#cb10-156" aria-hidden="true" tabindex="-1"></a>If many points have $k \ge 0.7$, LOO-CV via PSIS can't be trusted — refit leaving out those specific points, or move to $K$-fold CV.</span>
+<span id="cb10-157"><a href="#cb10-157" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-158"><a href="#cb10-158" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
+<span id="cb10-159"><a href="#cb10-159" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> arviz <span class="im">as</span> az</span>
+<span id="cb10-160"><a href="#cb10-160" aria-hidden="true" tabindex="-1"></a>loo <span class="op">=</span> az.loo(trace, pointwise<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb10-161"><a href="#cb10-161" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(loo)</span>
+<span id="cb10-162"><a href="#cb10-162" aria-hidden="true" tabindex="-1"></a><span class="co"># Reports: elpd_loo, se, p_loo, looic, and Pareto-k summary</span></span>
+<span id="cb10-163"><a href="#cb10-163" aria-hidden="true" tabindex="-1"></a>az.plot_khat(loo)   <span class="co"># scatter of Pareto-k by observation index</span></span>
+<span id="cb10-164"><a href="#cb10-164" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-165"><a href="#cb10-165" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-166"><a href="#cb10-166" aria-hidden="true" tabindex="-1"></a>The output <span class="in">`elpd_loo`</span> is the expected log pointwise predictive density — larger (less negative) is better. <span class="in">`p_loo`</span> is the effective number of parameters.</span>
+<span id="cb10-167"><a href="#cb10-167" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-168"><a href="#cb10-168" aria-hidden="true" tabindex="-1"></a>Compare two or more models with <span class="in">`az.compare`</span>:</span>
+<span id="cb10-169"><a href="#cb10-169" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-170"><a href="#cb10-170" aria-hidden="true" tabindex="-1"></a><span class="in">```python</span></span>
+<span id="cb10-171"><a href="#cb10-171" aria-hidden="true" tabindex="-1"></a>comp <span class="op">=</span> az.compare({<span class="st">"model_a"</span>: trace_a, <span class="st">"model_b"</span>: trace_b})</span>
+<span id="cb10-172"><a href="#cb10-172" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(comp)</span>
+<span id="cb10-173"><a href="#cb10-173" aria-hidden="true" tabindex="-1"></a><span class="co"># Columns: rank, elpd_loo, p_loo, elpd_diff, dse, weight, ...</span></span>
+<span id="cb10-174"><a href="#cb10-174" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb10-175"><a href="#cb10-175" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-176"><a href="#cb10-176" aria-hidden="true" tabindex="-1"></a>The important columns:</span>
+<span id="cb10-177"><a href="#cb10-177" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-178"><a href="#cb10-178" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span><span class="in">`elpd_diff`</span>: difference in elpd from the best model.</span>
+<span id="cb10-179"><a href="#cb10-179" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span><span class="in">`dse`</span>: standard error of the difference.</span>
+<span id="cb10-180"><a href="#cb10-180" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>A model is meaningfully better if <span class="in">`elpd_diff`</span> is more than ~4 standard errors beyond zero. Comparisons within $2 \text{dse}$ are essentially ties.</span>
+<span id="cb10-181"><a href="#cb10-181" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-182"><a href="#cb10-182" aria-hidden="true" tabindex="-1"></a>**WAIC** (Watanabe-Akaike information criterion; Watanabe 2010 *JMLR* 11:3571–3594) is a related estimator with similar properties and slightly worse finite-sample behaviour. Usually gives similar rankings; use LOO when it works.</span>
+<span id="cb10-183"><a href="#cb10-183" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-184"><a href="#cb10-184" aria-hidden="true" tabindex="-1"></a>**Bayes factors.** Theoretically beautiful: $BF_{12} = p(y \mid M_1) / p(y \mid M_2)$, the ratio of marginal likelihoods. Practically fragile: marginal likelihoods depend heavily on the prior — particularly on prior variance — in ways that posterior inference doesn't. A reasonable-looking weakly informative prior can shift $BF_{12}$ by orders of magnitude. Use only when you've thought carefully about prior calibration and when the default alternatives (LOO, WAIC, cross-validation) don't fit the problem. The Lindley paradox (Lindley 1957 *Biometrika* 44(1-2):187–192) is the classical warning.</span>
+<span id="cb10-185"><a href="#cb10-185" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-186"><a href="#cb10-186" aria-hidden="true" tabindex="-1"></a><span class="fu">## ArviZ: the workflow toolkit</span></span>
+<span id="cb10-187"><a href="#cb10-187" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-188"><a href="#cb10-188" aria-hidden="true" tabindex="-1"></a>ArviZ (Kumar, Carroll, Hartikainen, Martín 2019 *JOSS* 4(33):1143) is the standard diagnostics library across PyMC, NumPyro, Stan (via <span class="in">`az.from_cmdstanpy`</span>), emcee, and TensorFlow Probability. Key functions:</span>
+<span id="cb10-189"><a href="#cb10-189" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-190"><a href="#cb10-190" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Function <span class="pp">|</span> Purpose <span class="pp">|</span></span>
+<span id="cb10-191"><a href="#cb10-191" aria-hidden="true" tabindex="-1"></a><span class="pp">|---|---|</span></span>
+<span id="cb10-192"><a href="#cb10-192" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> <span class="in">`az.summary`</span> <span class="pp">|</span> Numerical summary with modern $\hat R$, ESS-bulk, ESS-tail <span class="pp">|</span></span>
+<span id="cb10-193"><a href="#cb10-193" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> <span class="in">`az.plot_trace`</span> <span class="pp">|</span> Trace + marginal density per parameter <span class="pp">|</span></span>
+<span id="cb10-194"><a href="#cb10-194" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> <span class="in">`az.plot_rank`</span> <span class="pp">|</span> Rank plots for mixing diagnosis <span class="pp">|</span></span>
+<span id="cb10-195"><a href="#cb10-195" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> <span class="in">`az.plot_pair`</span> <span class="pp">|</span> Pairwise posterior; overlay divergences <span class="pp">|</span></span>
+<span id="cb10-196"><a href="#cb10-196" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> <span class="in">`az.plot_energy`</span> <span class="pp">|</span> Energy diagnostic <span class="pp">|</span></span>
+<span id="cb10-197"><a href="#cb10-197" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> <span class="in">`az.bfmi`</span> <span class="pp">|</span> E-BFMI numeric <span class="pp">|</span></span>
+<span id="cb10-198"><a href="#cb10-198" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> <span class="in">`az.plot_ppc`</span> <span class="pp">|</span> Posterior predictive check overlay <span class="pp">|</span></span>
+<span id="cb10-199"><a href="#cb10-199" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> <span class="in">`az.loo`</span> <span class="pp">|</span> PSIS-LOO <span class="pp">|</span></span>
+<span id="cb10-200"><a href="#cb10-200" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> <span class="in">`az.compare`</span> <span class="pp">|</span> Model comparison table <span class="pp">|</span></span>
+<span id="cb10-201"><a href="#cb10-201" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> <span class="in">`az.plot_khat`</span> <span class="pp">|</span> Pareto-k scatter <span class="pp">|</span></span>
+<span id="cb10-202"><a href="#cb10-202" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-203"><a href="#cb10-203" aria-hidden="true" tabindex="-1"></a>The InferenceData object (<span class="in">`az.InferenceData`</span>) standardises the data layout across backends — no more wrestling with per-library trace formats.</span>
+<span id="cb10-204"><a href="#cb10-204" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-205"><a href="#cb10-205" aria-hidden="true" tabindex="-1"></a><span class="fu">## The honest Bayesian workflow</span></span>
+<span id="cb10-206"><a href="#cb10-206" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-207"><a href="#cb10-207" aria-hidden="true" tabindex="-1"></a>A real Bayesian analysis has roughly this shape (Gelman et al. 2020 "Bayesian Workflow" arXiv:2011.01808; Gabry et al. 2019 already cited):</span>
+<span id="cb10-208"><a href="#cb10-208" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-209"><a href="#cb10-209" aria-hidden="true" tabindex="-1"></a><span class="ss">1. </span>**Pick a model.** Start simple. Priors chosen to encode domain knowledge at the scale you expect, not vague-by-default.</span>
+<span id="cb10-210"><a href="#cb10-210" aria-hidden="true" tabindex="-1"></a><span class="ss">2. </span>**Prior predictive check.** Simulate from the prior; verify the implied data distribution is plausible. Iterate on priors if not.</span>
+<span id="cb10-211"><a href="#cb10-211" aria-hidden="true" tabindex="-1"></a><span class="ss">3. </span>**Fit.** Multiple chains (≥4), sufficient warmup and sampling (start with PyMC defaults; scale up if needed).</span>
+<span id="cb10-212"><a href="#cb10-212" aria-hidden="true" tabindex="-1"></a><span class="ss">4. </span>**MCMC diagnostics.** Rhat, ESS-bulk, ESS-tail, divergences, E-BFMI. Fix any that fail — usually by reparameterising, occasionally by tightening priors.</span>
+<span id="cb10-213"><a href="#cb10-213" aria-hidden="true" tabindex="-1"></a><span class="ss">5. </span>**Posterior predictive check.** Simulate from the posterior predictive; compare to observed data on summary statistics you care about. Iterate on the model if PPC reveals systematic misfit.</span>
+<span id="cb10-214"><a href="#cb10-214" aria-hidden="true" tabindex="-1"></a><span class="ss">6. </span>**Compare candidate models.** LOO-CV / <span class="in">`az.compare`</span>. Prefer the simpler model when within $2 \text{dse}$ of the better one.</span>
+<span id="cb10-215"><a href="#cb10-215" aria-hidden="true" tabindex="-1"></a><span class="ss">7. </span>**Interpret and report.** Posterior summaries, credible intervals, predictions with uncertainty. Report the diagnostics, not just the point estimates.</span>
+<span id="cb10-216"><a href="#cb10-216" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-217"><a href="#cb10-217" aria-hidden="true" tabindex="-1"></a>Papers that do 1, 3, 7 are the norm. Papers that do 1–7 are the ones worth copying. The difference is roughly the difference between "I ran MCMC and here's the answer" and "I have an answer I can defend."</span>
+<span id="cb10-218"><a href="#cb10-218" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-219"><a href="#cb10-219" aria-hidden="true" tabindex="-1"></a><span class="fu">## Honest caveats</span></span>
+<span id="cb10-220"><a href="#cb10-220" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-221"><a href="#cb10-221" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Diagnostics are necessary, not sufficient.** A fit with $\hat R &lt; 1.01$, ESS $&gt; 1000$, zero divergences, and PPCs that look OK can still be wrong if the model is misspecified in a way the PPC doesn't check. Diagnostics can confirm the *sampler* is working; they can't confirm the *model* is right.</span>
+<span id="cb10-222"><a href="#cb10-222" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**"Statistically indistinguishable" in LOO is not "equivalent".** If two models have <span class="in">`elpd_diff`</span> within $2 \text{dse}$, you can't choose between them on predictive grounds — but one might have better interpretability, mechanistic plausibility, or extrapolation behaviour. Model choice isn't just about elpd.</span>
+<span id="cb10-223"><a href="#cb10-223" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Pareto-k failures often indicate outliers or model mis-specification.** When individual points have $k &gt; 0.7$, they're influential in a way the model isn't equipped to handle. Investigate those points.</span>
+<span id="cb10-224"><a href="#cb10-224" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Convergence diagnostics assume i.i.d. chain starting points.** If all chains start in the same mode of a multimodal posterior, $\hat R$ can look fine while missing the other modes entirely. Deliberately diverse starting points help; nested sampling or parallel-tempering help more.</span>
+<span id="cb10-225"><a href="#cb10-225" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**The workflow is iterative, not linear.** You will fit, diagnose, revise, refit several times before reporting. This is the Bayesian analogue of exploratory data analysis — and it's the part that makes Bayesian inference powerful. Papers that pretend otherwise are hiding the process.</span>
+<span id="cb10-226"><a href="#cb10-226" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-227"><a href="#cb10-227" aria-hidden="true" tabindex="-1"></a><span class="fu">## References</span></span>
+<span id="cb10-228"><a href="#cb10-228" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-229"><a href="#cb10-229" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Vehtari, Aki, Gelman, A., Simpson, D., Carpenter, B. &amp; Bürkner, P.-C.** "Rank-normalization, folding, and localization: An improved $\hat R$ for assessing convergence of MCMC." *Bayesian Analysis* 16(2):667–718, 2021. The paper defining modern $\hat R$ and ESS-bulk/tail.</span>
+<span id="cb10-230"><a href="#cb10-230" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Vehtari, A., Gelman, A. &amp; Gabry, J.** "Practical Bayesian model evaluation using leave-one-out cross-validation and WAIC." *Statistics and Computing* 27(5):1413–1432, 2017. arXiv:1507.04544. The PSIS-LOO paper.</span>
+<span id="cb10-231"><a href="#cb10-231" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Betancourt, Michael.** "A conceptual introduction to Hamiltonian Monte Carlo." arXiv:1701.02434, 2017. The reference pedagogical treatment.</span>
+<span id="cb10-232"><a href="#cb10-232" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Betancourt, Michael.** "Diagnosing suboptimal cotangent disintegrations in Hamiltonian Monte Carlo." arXiv:1604.00695, 2016. The E-BFMI paper.</span>
+<span id="cb10-233"><a href="#cb10-233" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Gabry, J., Simpson, D., Vehtari, A., Betancourt, M. &amp; Gelman, A.** "Visualization in Bayesian workflow." *JRSS-A* 182(2):389–402, 2019. arXiv:1709.01449.</span>
+<span id="cb10-234"><a href="#cb10-234" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Gelman, A., Vehtari, A., Simpson, D. et al.** "Bayesian workflow." arXiv:2011.01808, 2020. The modern synthesis of what a Bayesian analysis looks like end-to-end.</span>
+<span id="cb10-235"><a href="#cb10-235" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Gelman, A. &amp; Rubin, D. B.** "Inference from iterative simulation using multiple sequences." *Statistical Science* 7(4):457–511, 1992. The original $\hat R$.</span>
+<span id="cb10-236"><a href="#cb10-236" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Watanabe, Sumio.** "Asymptotic equivalence of Bayes cross validation and widely applicable information criterion in singular learning theory." *JMLR* 11:3571–3594, 2010. WAIC.</span>
+<span id="cb10-237"><a href="#cb10-237" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**Kumar, R., Carroll, C., Hartikainen, A. &amp; Martin, O.** "ArviZ: a unified library for exploratory analysis of Bayesian models in Python." *JOSS* 4(33):1143, 2019.</span>
+<span id="cb10-238"><a href="#cb10-238" aria-hidden="true" tabindex="-1"></a><span class="ss">- </span>**PyMC documentation** on diagnostics: <span class="ot">&lt;https://www.pymc.io/projects/docs/en/latest/learn/core_notebooks/sampler-stats.html&gt;</span>.</span>
+<span id="cb10-239"><a href="#cb10-239" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-240"><a href="#cb10-240" aria-hidden="true" tabindex="-1"></a><span class="fu">## Next</span></span>
+<span id="cb10-241"><a href="#cb10-241" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb10-242"><a href="#cb10-242" aria-hidden="true" tabindex="-1"></a>Return to the <span class="co">[</span><span class="ot">course home</span><span class="co">](../index.qmd)</span> · or try <span class="co">[</span><span class="ot">Lab 1 · Bayesian linear regression</span><span class="co">](../labs/01-bayesian-linear-regression.qmd)</span>.</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal=""><i class="bi"></i></button></div>
 </div></div></div></div></div>
 </div> <!-- /content -->
 <footer class="footer">
