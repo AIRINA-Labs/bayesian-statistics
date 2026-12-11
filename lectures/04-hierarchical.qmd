@@ -1,73 +1,217 @@
 ---
 title: "4 · Hierarchical models"
-subtitle: "The Bayesian power move — partial pooling, shrinkage, borrowing strength"
+subtitle: "Partial pooling, shrinkage, and the 8-schools example that teaches most of Bayesian multilevel modelling"
+description: "The no-pooling / complete-pooling / partial-pooling trichotomy, the 8 schools canonical example, varying intercepts and slopes, non-centred reparameterisation for HMC, and weakly-informative priors on scale parameters."
 ---
 
-::: {.callout-warning}
-### Status
-Draft outline — expanding with 8-schools-style worked example.
-:::
+## What you'll get from this lecture
 
-## The setup
+By the end of this page you'll be able to:
 
-You have data in groups: students in schools, patients in hospitals, sensors on sites, baseball players on teams. Two naive approaches:
+- Place any grouped-data problem on the no-pooling / complete-pooling / partial-pooling axis, and defend which one your problem needs.
+- Fit the 8-schools model from Rubin (1981) in PyMC, interpret the posterior shrinkage, and relate it to empirical-Bayes estimation.
+- Extend the hierarchical pattern to regression with varying intercepts and varying slopes, including the correlation between the two.
+- Diagnose the funnel pathology in hierarchical HMC fits and rewrite the model in non-centred form to fix divergent transitions.
 
-- **Pool everything**: treat all data as one big group, fit a single model. Loses between-group structure.
-- **Separate models**: fit one model per group. Fails on small groups (overfits within each).
+## The no-pooling / complete-pooling trichotomy
 
-The Bayesian **hierarchical** model gets the best of both: group-level parameters are drawn from a **population distribution**, which is itself learned from the data. Groups with lots of data are estimated mostly on their own; groups with little data are shrunk toward the population mean.
+You have data organised in $J$ groups: students in schools, patients in hospitals, sensors on devices, products in categories. For each group $j$ you observe $n_j$ data points and want to estimate some parameter $\theta_j$ — a mean, a treatment effect, a regression coefficient.
 
-## A worked structure
+Three options:
 
-Suppose for group $g = 1, \ldots, G$ we observe $y_{g,i}$ with group-level mean $\mu_g$:
+**Complete pooling.** Ignore the groups. Fit one global $\theta$ to all the data:
 $$
-y_{g,i} \mid \mu_g, \sigma \sim \mathcal{N}(\mu_g, \sigma^2), \qquad \mu_g \mid \mu_\text{pop}, \tau \sim \mathcal{N}(\mu_\text{pop}, \tau^2),
+y_{j,i} \sim p(y \mid \theta), \qquad \theta \sim p(\theta).
 $$
-with priors on the hyperparameters $\mu_\text{pop}, \tau, \sigma$.
+Maximum information, minimum flexibility. Correct if the groups are genuinely identical — and wrong, usually by a lot, otherwise. Information from groups with large $n_j$ swamps information from groups with small $n_j$.
 
-The $\mu_\text{pop}$ and $\tau$ are **shared across groups**. Small-data groups have posterior $\mu_g$ pulled toward $\mu_\text{pop}$ (shrinkage). Large-data groups stay near their own sample mean (the data dominates).
+**No pooling.** Fit $J$ independent models, one per group:
+$$
+y_{j,i} \sim p(y \mid \theta_j), \qquad \theta_j \sim p(\theta), \; \text{independent across } j.
+$$
+Maximum flexibility, minimum information-sharing. Each small group is estimated from its own (small) data — the small-$n_j$ estimates are noisy and often extreme. The classical "law of small numbers" problem: in a kidney-cancer-rate map coloured by county, the counties with the highest and the lowest rates are both small, rural, and dominated by sampling variance (see Gelman et al. 2008 "All Maps of Parameter Estimates Are Misleading").
 
-In PyMC:
+**Partial pooling (hierarchical).** The group-level parameters are drawn from a *population distribution*, itself learned from the data:
+$$
+y_{j,i} \mid \theta_j \sim p(y \mid \theta_j), \qquad \theta_j \mid \mu, \tau \sim p(\theta \mid \mu, \tau), \qquad \mu, \tau \sim p(\mu, \tau).
+$$
+The posterior for each $\theta_j$ is a *compromise* between the group's own data and the overall population. Groups with lots of data stay near their sample estimate; groups with little data are shrunk toward the population mean. The amount of shrinkage is *learned* — it depends on how similar the groups actually are.
+
+Partial pooling dominates on almost every problem with grouped data. The reason, in two slogans: *you have more data than the smallest group has*, and *groups are informative about one another*. Ignoring either slogan costs you.
+
+## The 8-schools example
+
+Rubin (1981) "Estimation in parallel randomized experiments" *Journal of Educational Statistics* 6(4):377–401 reported results from 8 parallel SAT-coaching experiments at 8 schools. Each school had its own estimate $y_j$ of the treatment effect and its own standard error $\sigma_j$ (large enough samples that $\sigma_j$ is treated as known):
+
+| School | $y_j$ (effect estimate) | $\sigma_j$ (SE) |
+|---|---|---|
+| A | 28 | 15 |
+| B | 8 | 10 |
+| C | -3 | 16 |
+| D | 7 | 11 |
+| E | -1 | 9 |
+| F | 1 | 11 |
+| G | 18 | 10 |
+| H | 12 | 18 |
+
+The naive no-pooling estimate says school A had a +28-point effect and school C had a −3 effect. Are the schools really that different, or is most of the spread sampling noise?
+
+The hierarchical model:
+$$
+y_j \mid \theta_j \sim \mathcal{N}(\theta_j, \sigma_j^2), \qquad \theta_j \mid \mu, \tau \sim \mathcal{N}(\mu, \tau^2),
+$$
+with weakly-informative priors $\mu \sim \mathcal{N}(0, 10^2)$ and $\tau \sim \mathrm{HalfNormal}(10)$. Here $\sigma_j$ is given (we trust the school-level standard errors); $\mu$ and $\tau$ are the population mean and between-school standard deviation.
+
+**Centred parameterisation** — the direct transcription of the math:
 
 ```python
-import pymc as pm
 import numpy as np
+import pymc as pm
+import arviz as az
 
-# Suppose data is (G groups, each with n_g observations)
-with pm.Model() as hierarchical:
-    # Hyperpriors (population-level)
-    mu_pop = pm.Normal("mu_pop", mu=0, sigma=10)
-    tau = pm.HalfNormal("tau", sigma=5)
-    sigma = pm.HalfNormal("sigma", sigma=5)
+y_obs  = np.array([28,  8, -3, 7, -1,  1, 18, 12])
+sigma  = np.array([15, 10, 16, 11, 9, 11, 10, 18])
 
-    # Group-level effects
-    mu_g = pm.Normal("mu_g", mu=mu_pop, sigma=tau, shape=G)
+with pm.Model() as eight_schools_centered:
+    mu    = pm.Normal("mu", mu=0, sigma=10)
+    tau   = pm.HalfNormal("tau", sigma=10)
+    theta = pm.Normal("theta", mu=mu, sigma=tau, shape=8)
+    y     = pm.Normal("y", mu=theta, sigma=sigma, observed=y_obs)
+    trace_c = pm.sample(2000, tune=2000, target_accept=0.95,
+                        chains=4, random_seed=0)
 
-    # Likelihood
-    y = pm.Normal("y", mu=mu_g[group_idx], sigma=sigma, observed=observations)
-
-    trace = pm.sample(2000, tune=1000, target_accept=0.95)
+print(az.summary(trace_c, var_names=["mu", "tau", "theta"]))
 ```
 
-## Three things hierarchical models buy you
+Fitting this gives posterior means for the $\theta_j$ that are **pulled toward each other** compared with the raw $y_j$. School A's estimate drops from 28 toward roughly $11$–$14$; school C's rises from $-3$ toward $3$–$7$. The data don't support treating the schools as that different — $\tau$'s posterior is diffuse and includes 0 with substantial mass. The honest reading: "the treatment works on average with modest variation across schools, and most of the apparent variation in $y_j$ is sampling noise."
 
-1. **Partial pooling**: estimates for small groups improve (lower variance) at the cost of mild bias toward the population.
-2. **Automatic multi-level uncertainty**: predictions for a *new* group (never seen in training) correctly draw from the hyperparameter posterior.
-3. **Interpretable structure**: $\tau$ tells you how much groups differ from each other. If $\tau \to 0$, the groups are identical; if $\tau \to \infty$, they are unrelated.
+This is **partial pooling in action**. Shrinkage toward the pooled mean is proportional to each school's $\sigma_j$ (noisy schools get pulled more) and inversely proportional to $\tau$ (more between-school variability means less shrinkage).
 
-## The classical textbook example: 8 Schools
+## The funnel: why the centred model struggles
 
-Gelman's 8-schools example — 8 schools, each with an estimated treatment effect + standard error. A hierarchical model shows that most apparent differences across schools are noise, not real.
+If you run the code above you will almost certainly see divergent transitions — HMC's warning that the sampler couldn't accurately integrate the trajectory. The reason is **Neal's funnel** (Neal 2003 "Slice sampling" *Annals of Statistics* 31(3):705–767; Betancourt & Girolami 2015 "Hamiltonian Monte Carlo for Hierarchical Models" arXiv:1312.0906).
 
-## Reparametrisation: non-centred parametrisation
+Plot $\log \tau$ against any $\theta_j$ from the posterior. You'll see a funnel shape: when $\tau$ is small, the $\theta_j$ cluster tightly around $\mu$; when $\tau$ is large, they're spread wide. The posterior geometry has a narrow neck at small $\tau$ that HMC can't traverse — the step size that works at the wide base of the funnel is too large for the neck.
 
-Naive hierarchical models often have posterior geometry with "funnels" — tight correlations between $\tau$ and the $\mu_g$ that make NUTS inefficient. Fix by rewriting as a non-centred model:
+**Non-centred parameterisation** fixes this. Reparametrise the group-level effect as a standardised normal multiplied by $\tau$ and shifted by $\mu$:
 $$
-\mu_g = \mu_\text{pop} + \tau \cdot z_g, \qquad z_g \sim \mathcal{N}(0, 1).
+\theta_j = \mu + \tau \cdot \tilde\theta_j, \qquad \tilde\theta_j \sim \mathcal{N}(0, 1).
+$$
+Mathematically equivalent — the implied prior on $\theta_j$ is still $\mathcal{N}(\mu, \tau^2)$. Geometrically, the sampler now works in $(\mu, \tau, \tilde\theta)$-space where the components are *a priori* uncoupled, and the funnel disappears.
+
+```python
+with pm.Model() as eight_schools_noncentered:
+    mu        = pm.Normal("mu", mu=0, sigma=10)
+    tau       = pm.HalfNormal("tau", sigma=10)
+    theta_raw = pm.Normal("theta_raw", mu=0, sigma=1, shape=8)
+    theta     = pm.Deterministic("theta", mu + tau * theta_raw)
+    y         = pm.Normal("y", mu=theta, sigma=sigma, observed=y_obs)
+    trace_nc  = pm.sample(2000, tune=2000, target_accept=0.95,
+                          chains=4, random_seed=0)
+```
+
+On the same data, same priors, same sampler settings, the non-centred version typically produces zero divergences and effective sample sizes several times higher. **Always try the non-centred parameterisation first on any hierarchical model where between-group variability may be small.**
+
+When should the centred parameterisation beat the non-centred? When the posterior is strongly data-driven — many observations per group, so $\tau$ is confidently large. The funnel neck lives where $\tau$ is small; if the data refute that, the centred parameterisation is fine. Betancourt & Girolami (2015) and Papaspiliopoulos, Roberts, Sköld (2007) have the full analysis. In practice: default to non-centred, switch to centred only if you see worse sampling.
+
+## Hierarchical regression: varying intercepts and slopes
+
+Generalising beyond group-level means: in a regression context with predictors $x$ and groups $j$, you can let the intercept or the slope (or both) vary by group.
+
+**Varying intercepts** (random effects on intercept):
+$$
+y_{j,i} = \alpha_j + \beta x_{j,i} + \varepsilon_{j,i}, \qquad \alpha_j \sim \mathcal{N}(\mu_\alpha, \tau_\alpha^2).
+$$
+A single global slope $\beta$ but a group-specific baseline. This is what frequentists call a "random intercept model" — equivalent in the Bayesian framing with partial pooling on $\alpha_j$.
+
+**Varying slopes** (random effects on slope):
+$$
+y_{j,i} = \alpha + \beta_j x_{j,i} + \varepsilon_{j,i}, \qquad \beta_j \sim \mathcal{N}(\mu_\beta, \tau_\beta^2).
+$$
+A single global intercept but group-specific response to $x$.
+
+**Varying intercepts and slopes with correlation.** When both vary, intercept and slope within a group are often correlated — groups with higher baselines may also have higher responses to $x$. Model the group-level parameters as a multivariate normal:
+$$
+\begin{pmatrix} \alpha_j \\ \beta_j \end{pmatrix} \sim \mathcal{N}\!\left(\begin{pmatrix} \mu_\alpha \\ \mu_\beta \end{pmatrix}, \; \Sigma\right), \qquad \Sigma = \begin{pmatrix} \tau_\alpha^2 & \rho \tau_\alpha \tau_\beta \\ \rho \tau_\alpha \tau_\beta & \tau_\beta^2 \end{pmatrix}.
 $$
 
-Mathematically equivalent, geometrically easier for the sampler. **Always try non-centred reparametrisation if your hierarchical model has high divergences.**
+The correlation $\rho$ is itself a parameter. Set an **LKJ prior** on the correlation matrix (Lewandowski, Kurowicka, Joe 2009 *Journal of Multivariate Analysis* 100(9):1989–2001) — the default weakly-informative prior over correlation matrices:
+
+```python
+import numpy as np
+import pymc as pm
+
+# Suppose data: x, y, group_idx (0..J-1), J groups
+J = 20
+with pm.Model() as varying_slopes:
+    mu_a, mu_b = pm.Normal("mu_a", 0, 5), pm.Normal("mu_b", 0, 5)
+    sd_a, sd_b = pm.HalfNormal("sd_a", 2), pm.HalfNormal("sd_b", 2)
+
+    # LKJ prior over 2x2 correlation
+    chol, corr, sigmas = pm.LKJCholeskyCov(
+        "chol_cov", eta=2.0, n=2, sd_dist=pm.HalfNormal.dist(2.0)
+    )
+    # Non-centred: draw standardised MVN, scale by chol
+    z = pm.Normal("z", 0.0, 1.0, shape=(J, 2))
+    ab = pm.Deterministic("ab", pm.math.stack([mu_a, mu_b]) + z @ chol.T)
+    alpha = ab[:, 0]
+    beta  = ab[:, 1]
+
+    sigma_y = pm.HalfNormal("sigma_y", 1.0)
+    y_hat   = alpha[group_idx] + beta[group_idx] * x
+    y_obs   = pm.Normal("y_obs", mu=y_hat, sigma=sigma_y, observed=y)
+
+    trace = pm.sample(2000, tune=2000, target_accept=0.95, chains=4)
+```
+
+LKJ with `eta=2` puts weak mass on extreme correlations, prior-centred on independence. Use `eta=1` for uniform over correlation matrices, `eta > 2` to shrink correlations toward zero. McElreath's *Statistical Rethinking* ch. 14 has the clearest pedagogical treatment.
+
+## Priors on scale parameters — the Gelman recommendations
+
+The $\tau$ and $\sigma$ parameters are notoriously tricky. Common failures:
+
+- **Improper uniform priors on $\tau$** — fit, but bias $\tau$ upward (the prior has infinite mass at large $\tau$).
+- **Inverse-gamma on $\tau^2$ with small parameters (e.g., $\mathrm{IG}(0.001, 0.001)$)** — recommended in old BUGS tutorials, catastrophically biased for small $\tau$. Gelman (2006) *Bayesian Analysis* 1(3):515–534 "Prior distributions for variance parameters in hierarchical models" is the canonical refutation.
+- **Priors that are too informative** in the "harmless" direction — say, $\tau \sim \mathrm{HalfNormal}(0.1)$ when the data supports $\tau \approx 5$. The prior fights the data.
+
+The **Gelman recommendations** for weakly-informative priors on standard-deviation parameters, in order of preference:
+
+1. **Half-Normal** $\tau \sim \mathrm{HalfNormal}(\sigma_0)$ with $\sigma_0$ chosen to put 99% mass below the largest value you think $\tau$ could plausibly take. Light tails, concentrates mass near zero but allows larger values with enough data.
+2. **Half-Cauchy** $\tau \sim \mathrm{HalfCauchy}(\sigma_0)$ when you want heavier tails — allows $\tau$ to be very large if the data demand it. Gelman (2006) originally recommended this; the modern default (Stan best-practices, Betancourt's guides) has shifted toward Half-Normal for its better geometry.
+3. **Exponential** $\tau \sim \mathrm{Exponential}(\lambda)$ with $\lambda$ chosen so $1/\lambda$ is a reasonable scale. A principled alternative that's also light-tailed.
+
+Avoid: improper uniform, inverse-gamma on variance, log-normal with heavy tails.
+
+For regression coefficients and means: $\mathcal{N}(0, 1)$ or $\mathcal{N}(0, 10)$ (with the choice of 1 vs 10 depending on whether you've standardised the predictors). For Bayesian regression with shrinkage, consider the regularised horseshoe (Piironen & Vehtari 2017 *Electronic Journal of Statistics* 11(2):5018–5051) or Laplace priors.
+
+## Hierarchical models are empirical Bayes at the limit
+
+Empirical Bayes estimates $\mu, \tau$ by maximum marginal likelihood — treating the group parameters as nuisance and integrating them out — then plugs point estimates of $(\hat\mu, \hat\tau)$ into the group-level posteriors.
+
+Full Bayesian inference marginalises over $(\mu, \tau)$ as well. In the limit of many groups ($J \to \infty$) with informative data, the posterior over $(\mu, \tau)$ concentrates and the two approaches agree. With few groups or weak data on the hyperparameters, EB underestimates uncertainty — the plug-in ignores how much we don't know about $\tau$.
+
+Practical implication: when $J$ is small (say $J < 20$), prefer full Bayes over EB. The extra uncertainty propagated through the hierarchy matters.
+
+## Honest caveats
+
+- **Partial pooling can hurt when the groups are genuinely not exchangeable.** The hierarchical prior assumes $\theta_j$ are drawn from a common distribution. If one group is qualitatively different — one store is a factory outlet, the others are retail — shrinking it toward the mean is a modelling error. Fix by giving it a different group indicator or a mixture over group types.
+- **Prior sensitivity in small-$J$ problems.** With 3–5 groups, the posterior over $\tau$ can be very sensitive to the choice of prior. Run the fit with 2–3 reasonable priors and report the range. If conclusions change, they aren't robust.
+- **The non-centred parameterisation is not always better.** In data-rich regimes (many observations per group, large between-group variance), the centred parameterisation can have fewer divergences. Always inspect the trace and Rhat for both.
+- **`pm.sample()` defaults change between PyMC versions.** This lecture assumes PyMC $\ge 5$; the NumPyro/BlackJAX JAX samplers (`pm.sample(nuts_sampler="numpyro")`) are faster but have slightly different diagnostics.
+- **"Hierarchical" vs "multilevel" vs "mixed effects"** are different names for the same mathematical object with different cultural lineages (statistics, education, epidemiology). The Bayesian framing is cleaner because it treats all parameters uniformly as unknowns to be marginalised over.
+
+## References
+
+- **Rubin, Donald B.** "Estimation in parallel randomized experiments." *Journal of Educational Statistics* 6(4):377–401, 1981. The 8-schools paper.
+- **Gelman, Andrew, Carlin, J. B., Stern, H. S., Dunson, D. B., Vehtari, A. & Rubin, D. B.** *Bayesian Data Analysis* (3rd ed.). CRC Press, 2013. Chapter 5 is the reference for hierarchical models; the 8-schools example is worked end to end.
+- **Gelman, Andrew & Jennifer Hill.** *Data Analysis Using Regression and Multilevel/Hierarchical Models*. Cambridge University Press, 2006. The canonical introduction linking frequentist mixed-effects models and Bayesian hierarchical models.
+- **Gelman, Andrew.** "Prior distributions for variance parameters in hierarchical models." *Bayesian Analysis* 1(3):515–534, 2006. The paper that killed the inverse-gamma-on-variance default.
+- **Betancourt, Michael & Mark Girolami.** "Hamiltonian Monte Carlo for hierarchical models." arXiv:1312.0906, 2015. The definitive account of the funnel and the non-centred fix.
+- **McElreath, Richard.** *Statistical Rethinking* (2nd ed.). CRC Press, 2020. Chapters 13–14 cover hierarchical models and varying slopes with exceptional pedagogical clarity; worked examples in R + Stan and a companion Python port.
+- **Lewandowski, D., Kurowicka, D. & Joe, H.** "Generating random correlation matrices based on vines and extended onion method." *Journal of Multivariate Analysis* 100(9):1989–2001, 2009. The LKJ prior.
+- **Piironen, Juho & Aki Vehtari.** "Sparsity information and regularization in the horseshoe and other shrinkage priors." *Electronic Journal of Statistics* 11(2):5018–5051, 2017. The regularised horseshoe.
+- **PyMC docs: 8-schools example** <https://www.pymc.io/projects/examples/en/latest/case_studies/hierarchical_partial_pooling.html>.
 
 ## Next
 
-→ [Lecture 5 · Diagnostics and model comparison](05-diagnostics.qmd)
+→ [Lecture 5 · Diagnostics and model comparison](05-diagnostics.qmd) — $\hat R$ and ESS done right, divergences and energy diagnostics, posterior predictive checks, and LOO-CV for model comparison.

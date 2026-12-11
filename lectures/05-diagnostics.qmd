@@ -1,101 +1,242 @@
 ---
 title: "5 · Diagnostics and model comparison"
-subtitle: "R-hat, ESS, divergences, posterior predictive checks, LOO-CV"
+subtitle: "Rhat, ESS-bulk / ESS-tail, divergences, E-BFMI, PPCs, LOO-CV — the real Bayesian workflow"
+description: "The MCMC diagnostics that actually catch convergence problems (modern rank-normalised Rhat, bulk and tail ESS), HMC-specific signals (divergences, energy), prior and posterior predictive checks, and LOO-CV for model comparison via ArviZ."
 ---
 
-::: {.callout-warning}
-### Status
-Draft outline — expanding with annotated ArviZ screenshots.
-:::
+## What you'll get from this lecture
 
-## MCMC diagnostics (did the sampler work?)
+By the end of this page you'll be able to:
 
-A posterior sample is useless if the chain didn't converge. Four checks, every time:
+- Compute and interpret modern rank-normalised $\hat R$ and the distinction between ESS-bulk and ESS-tail, following Vehtari et al. (2021).
+- Diagnose divergent transitions in HMC/NUTS and know the three mitigation routes (reparameterisation, `target_accept`, prior tightening).
+- Use the E-BFMI energy diagnostic to catch pathological geometry even when $\hat R$ and ESS look fine.
+- Design prior and posterior predictive checks that reveal model misspecification before you report inferences.
+- Compare models with LOO-CV / PSIS-LOO via ArviZ, know when the Pareto-k diagnostic flags the comparison as unreliable, and understand why Bayes factors are rarely the right tool.
 
-### 1. R-hat (potential scale reduction)
+## Modern $\hat R$: rank-normalised, folded, split
 
-Run $\geq 4$ chains from different initial points. R-hat compares within-chain variance to between-chain variance. Ideal: $\hat{R} \to 1$. Rule of thumb: $\hat{R} < 1.01$ for every parameter. If $\hat{R} > 1.05$, the chains disagree; you have a convergence problem.
+The classical Gelman-Rubin $\hat R$ (Gelman & Rubin 1992 *Statistical Science* 7(4):457–511) measures the ratio of between-chain to within-chain variance. If $\hat R$ is close to 1, the chains have mixed. But the original version has sharp pathologies: it's undefined when the posterior has infinite variance, it ignores the shape of the chains beyond mean and variance, and it misses problems in the tails.
 
-### 2. Effective Sample Size (ESS)
+**Rank-normalised $\hat R$** (Vehtari, Gelman, Simpson, Carpenter, Bürkner 2021 *Bayesian Analysis* 16(2):667–718) fixes these issues. Transform each draw to its rank across all chains, then apply the normal inverse CDF — this makes the diagnostic invariant to monotonic transforms and robust to heavy tails. Also compute a *folded* version on $|x - \text{median}(x)|$ to catch scale-mixing problems, and take the max across chains that have been split in half (the "split-$\hat R$" of Gelman & Rubin extended to the rank-normalised setting).
 
-MCMC samples are autocorrelated — 1000 samples from a chain aren't worth 1000 independent samples. ESS measures the equivalent independent sample count. Rule of thumb: $\text{ESS} > 400$ per parameter (bulk and tail), ideally much more.
+**Rule of thumb** (Vehtari et al. 2021): $\hat R < 1.01$ for every parameter. The old $\hat R < 1.1$ threshold is too lax — chains that pass it routinely have real convergence problems. ArviZ uses the modern $\hat R$ by default in `az.summary`.
 
-### 3. Divergences (HMC/NUTS-specific)
+## ESS-bulk and ESS-tail
 
-NUTS flags steps where the simulator's energy conservation breaks — "divergent transitions". These usually mean the posterior has geometry the sampler can't handle (funnels, ridges). Mitigate:
+Effective sample size (ESS) answers "how many independent samples is my autocorrelated chain worth?" MCMC draws are correlated, so 1000 raw samples are rarely worth 1000 i.i.d. samples. ESS is estimated from the autocorrelation function of the chain.
 
-- Increase `target_accept` (e.g., 0.95 → 0.99) — smaller steps.
-- Reparametrise (non-centred — see Lecture 4).
-- Tighten priors if they're too wide.
+But here's the subtlety: a chain can have high ESS for the *bulk* of the distribution (median, central mass) and terrible ESS in the *tails*. Credible intervals at the 2.5% and 97.5% quantiles depend on tail behaviour — if tail ESS is 50 while bulk ESS is 5000, your point estimates are precise but your intervals are noisy.
 
-A few divergences in warmup are fine; dozens in sampling are a red flag.
+**ESS-bulk** uses rank-normalised draws — captures effective sample size for quantities in the body of the distribution (mean, median, variance).
 
-### 4. Trace plots and rank plots
+**ESS-tail** uses the minimum of ESS computed at the 5% and 95% quantiles — the number that matters for 90% credible intervals.
 
-Visually: chains should overlap (good mixing), not look like random walks (bad mixing). ArviZ:
+**Rule of thumb** (Vehtari et al. 2021): ESS-bulk and ESS-tail both $> 400$ per parameter, ideally several thousand. ESS-tail much lower than ESS-bulk is a warning sign; it means your intervals are unreliable even though your point estimates look fine.
 
 ```python
 import arviz as az
-az.plot_trace(trace)
-az.plot_rank(trace)   # better than trace plots for diagnosing convergence
+az.summary(trace, round_to=3)
+# Key columns: mean, sd, hdi_3%, hdi_97%, mcse_mean, ess_bulk, ess_tail, r_hat
 ```
 
-## Posterior predictive checks (does the model fit the data?)
+In the summary table, scan every row. If any parameter has $\hat R > 1.01$ or ess_bulk/ess_tail $< 400$, the fit is not ready — run more iterations, reparameterise, or change the model. Don't report inferences.
 
-Fit the model, generate samples from the posterior predictive distribution, compare to the observed data. If the simulated data doesn't look like the real data, your model is wrong.
+## Trace plots and rank plots
+
+Visual diagnostics complement the numerical ones.
+
+**Trace plots.** Plot each chain's draws over iterations. Four behaviours to recognise:
+
+- *Fat caterpillars.* Chains stationary, heavily overlapping, no visible trend. This is what success looks like.
+- *Slow drift.* Chain moving in a consistent direction across many iterations. Means the sampler hasn't reached stationarity; needs more warmup or a better starting point.
+- *Stuck chains.* A chain parked at one value for many iterations. In HMC usually means a divergence kept rejecting proposals; in Metropolis means the step size is too large. Check divergence counts; reparameterise.
+- *Non-overlapping chains.* Different chains in different regions of parameter space. Multimodal posterior, or chains that haven't mixed. Red flag either way.
+
+**Rank plots** (Vehtari et al. 2021, §3). Replace raw chain values with their ranks across all chains, then plot a histogram per chain. If the chains have mixed, each histogram is approximately uniform. Rank plots are *more sensitive* to failure modes than trace plots — they catch slow drift and subtle non-stationarity that eyeballing a trace plot misses.
+
+```python
+az.plot_trace(trace, compact=True)
+az.plot_rank(trace)      # uniform-ish rank histograms if mixing is good
+```
+
+## HMC-specific: divergent transitions
+
+NUTS and HMC integrate Hamilton's equations numerically. The integrator conserves energy exactly in continuous time, but in discrete time the energy drifts; when the drift exceeds a threshold the sampler flags a **divergent transition**. Divergences are a direct signal that the sampler couldn't accurately simulate the trajectory — usually because the posterior has sharp curvature the integrator couldn't follow.
+
+**Common causes and fixes.**
+
+1. **Funnel geometry** (hierarchical models with between-group variance near zero). *Fix:* non-centred parameterisation (Lecture 4).
+2. **Ridges** (correlated parameters with sharp ridges). *Fix:* reparameterise to remove the correlation (standardise predictors, orthogonalise, work in log space).
+3. **Heavy-tailed priors with light-tailed likelihoods** or vice versa. *Fix:* reconsider priors; tighten if genuinely too wide.
+4. **Boundaries** (parameters hitting the edge of their support, e.g., $\sigma$ near 0). *Fix:* reparameterise on the unconstrained scale (HMC in Stan/PyMC already does this internally, but issues can persist for user-defined constraints).
+
+**Band-aid: increase `target_accept`** from the default 0.8 toward 0.95 or 0.99. Smaller step sizes make divergences less likely but slow sampling and don't fix the underlying geometry. Reparameterising is the real fix; `target_accept` is the quick patch.
+
+**How many divergences are too many?** A handful during warmup is acceptable — they don't bias inference as long as they vanish during sampling. Any divergences during sampling (post-warmup) are a problem: samples near the divergent trajectory are biased. In a good fit, post-warmup divergences should be zero. If you see dozens or hundreds, do not report inferences until fixed.
+
+Plot divergences to see where they're happening:
+
+```python
+az.plot_pair(trace, var_names=["mu", "tau"],
+             divergences=True, kind="scatter")
+# Divergent points typically cluster in the problematic region (e.g., the funnel neck)
+```
+
+## E-BFMI: the energy diagnostic
+
+Even when divergences are gone, HMC can fail silently. The **E-BFMI** (Energy Bayesian Fraction of Missing Information, Betancourt 2016 arXiv:1604.00695) measures how well the sampler's momentum resampling explores the energy distribution. Informally: HMC alternates between integrating along a trajectory (constant energy) and resampling momentum (changing energy); if the second step struggles to change energy, the sampler gets stuck on energy level sets and under-explores.
+
+**Rule of thumb**: E-BFMI should be $> 0.3$. Values below 0.3 indicate pathological geometry even if $\hat R$ and ESS look fine. The fix is the same as for divergences: reparameterise, consider the model.
+
+```python
+az.bfmi(trace)
+az.plot_energy(trace)
+# Two overlapping distributions — marginal energy and energy transitions.
+# Good fit: the two distributions overlap heavily.
+# Bad fit: energy transition distribution much narrower than marginal.
+```
+
+## Prior predictive checks
+
+Before fitting: **simulate from the prior alone**, with the likelihood but no data constraining it. Are the simulated datasets plausible?
 
 ```python
 with model:
-    ppc = pm.sample_posterior_predictive(trace)
-
-az.plot_ppc(ppc)   # overlay simulated vs observed
+    prior_pred = pm.sample_prior_predictive(samples=500)
+az.plot_ppc(prior_pred, group="prior")
 ```
 
-Three common failures:
+If prior-predicted datasets are wildly implausible — absurd heights, negative counts, probabilities concentrated on 0 and 1 — your priors are too wide. Tighten them. If they're all nearly identical, priors are too narrow and will dominate the likelihood.
 
-- **Mean matches, dispersion wrong**: the likelihood is too narrow or wide. Consider Student-t for heavy tails, negative binomial for overdispersion.
-- **Means match, correlations wrong**: missing structure. Add interactions or random effects.
-- **Posterior predictive is multimodal but data isn't**: convergence issue. Check R-hat.
+The 8-schools model, for example: if you set $\mu \sim \mathcal{N}(0, 1000^2)$ and $\tau \sim \mathrm{HalfCauchy}(1000)$, prior predictive draws of $y_j$ will range over $[-10^6, 10^6]$. SAT effects of that magnitude don't exist. The prior is sending a loud signal of indifference where it should signal "effects are in units, not millions."
 
-## Model comparison
+Most Bayesian papers skip the prior predictive check. McElreath, Gabry, and the Stan team have been pushing hard for making it a routine part of workflow (Gabry, Simpson, Vehtari, Betancourt, Gelman 2019 "Visualization in Bayesian workflow" *JRSS-A* 182(2):389–402; arXiv:1709.01449).
 
-Three main tools:
+## Posterior predictive checks
 
-### 1. LOO-CV / PSIS-LOO (preferred)
-
-Leave-one-out cross-validation approximated by Pareto-smoothed importance sampling. Fits once, estimates out-of-sample predictive accuracy for each observation.
+After fitting: generate samples from the **posterior predictive distribution** $p(y^{\text{rep}} \mid y)$ — simulate new data conditional on the fitted model — and compare to the observed data. If the simulated data doesn't look like the real data on dimensions you care about, the model is wrong.
 
 ```python
-loo = az.loo(trace, model)
-print(loo)
-
-# Compare two models
-az.compare({"simple": trace1, "hierarchical": trace2})
+with model:
+    ppc = pm.sample_posterior_predictive(trace, var_names=["y"])
+az.plot_ppc(ppc, num_pp_samples=100)
 ```
 
-Reports `elpd_loo` — expected log predictive density; higher is better. Standard errors on the difference tell you whether the comparison is meaningful.
+What PPC catches that parameter plots don't:
 
-### 2. WAIC (Watanabe-Akaike IC)
+- **Overdispersion.** A Poisson likelihood fit to over-dispersed count data: the posterior mean matches, but the simulated variance is too small. Switch to negative binomial.
+- **Heavy tails.** A Gaussian likelihood on data with heavy tails: simulated extremes are implausibly tame. Switch to Student-$t$.
+- **Zero-inflation.** A Poisson fit to data with excess zeros: simulated zero counts are wrong. Add a zero-inflation component.
+- **Skewness and multimodality.** A Gaussian fit to bimodal data: simulated draws are unimodal but the data isn't. Mixture model needed.
+- **Dependence structure missed.** Simulated data looks right marginally but has wrong autocorrelation, cross-group correlation, or time dependence. Add the structure.
 
-Similar to LOO-CV but a simpler estimator. Usually gives similar rankings. LOO-CV is preferred when it works (check Pareto-k diagnostics).
+For each diagnostic, compute a **test statistic** on the observed data and on each simulated dataset — the fraction of the posterior predictive distribution that falls on each side of the observed value is a *Bayesian p-value*. Values near 0 or 1 mean systematic misfit.
 
-### 3. Bayes factors
+```python
+import numpy as np
+observed_max = y_obs.max()
+sim_maxes = ppc.posterior_predictive["y"].max(dim=["y_dim_0"]).values.flatten()
+bayes_p = np.mean(sim_maxes >= observed_max)
+print(f"Bayesian p-value for max: {bayes_p:.3f}")  # ~0.5 is good; near 0/1 is bad
+```
 
-Ratio of marginal likelihoods. Theoretically beautiful; practically fragile (extremely sensitive to prior choice). Use with care.
+## Model comparison: LOO-CV, WAIC, and why Bayes factors rarely help
 
-## The honest workflow
+Given two fitted models, how to decide which is better?
 
-A real Bayesian analysis cycle:
+**Leave-one-out cross-validation (LOO-CV)** is the gold standard: fit the model leaving out each observation in turn, compute the predictive log-density on the held-out point, average. Problem: refitting $N$ times is prohibitive.
 
-1. **Prior predictive check** — simulate from the prior. Are the simulated datasets plausible? If not, your priors are wrong.
-2. Fit the model.
-3. **Diagnostics**: R-hat, ESS, divergences.
-4. **Posterior predictive check**: does the fitted model generate reasonable data?
-5. If anything in 3–4 looks bad, **iterate on the model**. Don't paper over with "the sampler just needs more iterations".
-6. Only then report point estimates / credible intervals.
+**Pareto-smoothed importance-sampling LOO (PSIS-LOO)** (Vehtari, Gelman, Gabry 2017 *Statistics and Computing* 27(5):1413–1432; arXiv:1507.04544) approximates LOO-CV from a *single* posterior fit using importance sampling. Each held-out point's predictive density is estimated by reweighting the posterior draws; the weights' tails are stabilised with a generalised Pareto distribution. The method reports a *Pareto-k* diagnostic per observation:
 
-Most Bayesian papers skip step 1; a lot skip step 4. The ones that don't are the ones worth copying.
+- $k < 0.5$: PSIS-LOO estimate is reliable.
+- $0.5 \le k < 0.7$: estimate is usable but less precise.
+- $k \ge 0.7$: estimate is unreliable; that observation is too influential, and the LOO estimate is suspect.
 
-## Return
+If many points have $k \ge 0.7$, LOO-CV via PSIS can't be trusted — refit leaving out those specific points, or move to $K$-fold CV.
 
-To [course home](../index.qmd) · or try [Lab 1 · Bayesian linear regression](../labs/01-bayesian-linear-regression.qmd)
+```python
+import arviz as az
+loo = az.loo(trace, pointwise=True)
+print(loo)
+# Reports: elpd_loo, se, p_loo, looic, and Pareto-k summary
+az.plot_khat(loo)   # scatter of Pareto-k by observation index
+```
+
+The output `elpd_loo` is the expected log pointwise predictive density — larger (less negative) is better. `p_loo` is the effective number of parameters.
+
+Compare two or more models with `az.compare`:
+
+```python
+comp = az.compare({"model_a": trace_a, "model_b": trace_b})
+print(comp)
+# Columns: rank, elpd_loo, p_loo, elpd_diff, dse, weight, ...
+```
+
+The important columns:
+
+- `elpd_diff`: difference in elpd from the best model.
+- `dse`: standard error of the difference.
+- A model is meaningfully better if `elpd_diff` is more than ~4 standard errors beyond zero. Comparisons within $2 \text{dse}$ are essentially ties.
+
+**WAIC** (Watanabe-Akaike information criterion; Watanabe 2010 *JMLR* 11:3571–3594) is a related estimator with similar properties and slightly worse finite-sample behaviour. Usually gives similar rankings; use LOO when it works.
+
+**Bayes factors.** Theoretically beautiful: $BF_{12} = p(y \mid M_1) / p(y \mid M_2)$, the ratio of marginal likelihoods. Practically fragile: marginal likelihoods depend heavily on the prior — particularly on prior variance — in ways that posterior inference doesn't. A reasonable-looking weakly informative prior can shift $BF_{12}$ by orders of magnitude. Use only when you've thought carefully about prior calibration and when the default alternatives (LOO, WAIC, cross-validation) don't fit the problem. The Lindley paradox (Lindley 1957 *Biometrika* 44(1-2):187–192) is the classical warning.
+
+## ArviZ: the workflow toolkit
+
+ArviZ (Kumar, Carroll, Hartikainen, Martín 2019 *JOSS* 4(33):1143) is the standard diagnostics library across PyMC, NumPyro, Stan (via `az.from_cmdstanpy`), emcee, and TensorFlow Probability. Key functions:
+
+| Function | Purpose |
+|---|---|
+| `az.summary` | Numerical summary with modern $\hat R$, ESS-bulk, ESS-tail |
+| `az.plot_trace` | Trace + marginal density per parameter |
+| `az.plot_rank` | Rank plots for mixing diagnosis |
+| `az.plot_pair` | Pairwise posterior; overlay divergences |
+| `az.plot_energy` | Energy diagnostic |
+| `az.bfmi` | E-BFMI numeric |
+| `az.plot_ppc` | Posterior predictive check overlay |
+| `az.loo` | PSIS-LOO |
+| `az.compare` | Model comparison table |
+| `az.plot_khat` | Pareto-k scatter |
+
+The InferenceData object (`az.InferenceData`) standardises the data layout across backends — no more wrestling with per-library trace formats.
+
+## The honest Bayesian workflow
+
+A real Bayesian analysis has roughly this shape (Gelman et al. 2020 "Bayesian Workflow" arXiv:2011.01808; Gabry et al. 2019 already cited):
+
+1. **Pick a model.** Start simple. Priors chosen to encode domain knowledge at the scale you expect, not vague-by-default.
+2. **Prior predictive check.** Simulate from the prior; verify the implied data distribution is plausible. Iterate on priors if not.
+3. **Fit.** Multiple chains (≥4), sufficient warmup and sampling (start with PyMC defaults; scale up if needed).
+4. **MCMC diagnostics.** Rhat, ESS-bulk, ESS-tail, divergences, E-BFMI. Fix any that fail — usually by reparameterising, occasionally by tightening priors.
+5. **Posterior predictive check.** Simulate from the posterior predictive; compare to observed data on summary statistics you care about. Iterate on the model if PPC reveals systematic misfit.
+6. **Compare candidate models.** LOO-CV / `az.compare`. Prefer the simpler model when within $2 \text{dse}$ of the better one.
+7. **Interpret and report.** Posterior summaries, credible intervals, predictions with uncertainty. Report the diagnostics, not just the point estimates.
+
+Papers that do 1, 3, 7 are the norm. Papers that do 1–7 are the ones worth copying. The difference is roughly the difference between "I ran MCMC and here's the answer" and "I have an answer I can defend."
+
+## Honest caveats
+
+- **Diagnostics are necessary, not sufficient.** A fit with $\hat R < 1.01$, ESS $> 1000$, zero divergences, and PPCs that look OK can still be wrong if the model is misspecified in a way the PPC doesn't check. Diagnostics can confirm the *sampler* is working; they can't confirm the *model* is right.
+- **"Statistically indistinguishable" in LOO is not "equivalent".** If two models have `elpd_diff` within $2 \text{dse}$, you can't choose between them on predictive grounds — but one might have better interpretability, mechanistic plausibility, or extrapolation behaviour. Model choice isn't just about elpd.
+- **Pareto-k failures often indicate outliers or model mis-specification.** When individual points have $k > 0.7$, they're influential in a way the model isn't equipped to handle. Investigate those points.
+- **Convergence diagnostics assume i.i.d. chain starting points.** If all chains start in the same mode of a multimodal posterior, $\hat R$ can look fine while missing the other modes entirely. Deliberately diverse starting points help; nested sampling or parallel-tempering help more.
+- **The workflow is iterative, not linear.** You will fit, diagnose, revise, refit several times before reporting. This is the Bayesian analogue of exploratory data analysis — and it's the part that makes Bayesian inference powerful. Papers that pretend otherwise are hiding the process.
+
+## References
+
+- **Vehtari, Aki, Gelman, A., Simpson, D., Carpenter, B. & Bürkner, P.-C.** "Rank-normalization, folding, and localization: An improved $\hat R$ for assessing convergence of MCMC." *Bayesian Analysis* 16(2):667–718, 2021. The paper defining modern $\hat R$ and ESS-bulk/tail.
+- **Vehtari, A., Gelman, A. & Gabry, J.** "Practical Bayesian model evaluation using leave-one-out cross-validation and WAIC." *Statistics and Computing* 27(5):1413–1432, 2017. arXiv:1507.04544. The PSIS-LOO paper.
+- **Betancourt, Michael.** "A conceptual introduction to Hamiltonian Monte Carlo." arXiv:1701.02434, 2017. The reference pedagogical treatment.
+- **Betancourt, Michael.** "Diagnosing suboptimal cotangent disintegrations in Hamiltonian Monte Carlo." arXiv:1604.00695, 2016. The E-BFMI paper.
+- **Gabry, J., Simpson, D., Vehtari, A., Betancourt, M. & Gelman, A.** "Visualization in Bayesian workflow." *JRSS-A* 182(2):389–402, 2019. arXiv:1709.01449.
+- **Gelman, A., Vehtari, A., Simpson, D. et al.** "Bayesian workflow." arXiv:2011.01808, 2020. The modern synthesis of what a Bayesian analysis looks like end-to-end.
+- **Gelman, A. & Rubin, D. B.** "Inference from iterative simulation using multiple sequences." *Statistical Science* 7(4):457–511, 1992. The original $\hat R$.
+- **Watanabe, Sumio.** "Asymptotic equivalence of Bayes cross validation and widely applicable information criterion in singular learning theory." *JMLR* 11:3571–3594, 2010. WAIC.
+- **Kumar, R., Carroll, C., Hartikainen, A. & Martin, O.** "ArviZ: a unified library for exploratory analysis of Bayesian models in Python." *JOSS* 4(33):1143, 2019.
+- **PyMC documentation** on diagnostics: <https://www.pymc.io/projects/docs/en/latest/learn/core_notebooks/sampler-stats.html>.
+
+## Next
+
+Return to the [course home](../index.qmd) · or try [Lab 1 · Bayesian linear regression](../labs/01-bayesian-linear-regression.qmd).
